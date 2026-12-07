@@ -1,121 +1,137 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// The core journey against a real local Supabase: sign up → create a life → act → meet
-// someone → advance time → academic milestone → apply for a job → read the story.
+// The new-player journey against a real local Supabase: landing → sign up → a three-step
+// character → the first decision → time → every tab → a term later → persistence.
 
+const result = (page: Page) => page.locator('[role="status"]:not([data-indicator-status])').filter({ has: page.getByRole("button", { name: "OK", exact: true }) });
+
+async function dismiss(page: Page) {
+  await expect(result(page)).toBeVisible();
+  await result(page).getByRole("button", { name: "OK", exact: true }).click();
+}
+
+/** Answers whatever decision Today is showing, until none are left. */
 async function resolveDecisions(page: Page) {
-  for (let i = 0; i < 6; i++) {
-    const section = page.getByRole("heading", { name: "Waiting on you" });
-    if (!(await section.isVisible().catch(() => false))) return;
-    const card = page.locator("article").first();
+  for (let i = 0; i < 8; i++) {
+    const card = page.locator("article[aria-labelledby^='ev-']").first();
+    if (!(await card.isVisible().catch(() => false))) return;
     const id = await card.getAttribute("aria-labelledby");
-    const choice = card.locator("button:visible:not([disabled])").first();
-    await choice.click();
+    await card.locator("button:visible:not([disabled])").filter({ hasNotText: /^(More|Less)$/ }).first().click();
     const confirm = page.getByRole("button", { name: "Commit to this" });
     if (await confirm.isVisible({ timeout: 1500 }).catch(() => false)) await confirm.click();
-    await expect(page.locator('[role="status"]:not([data-indicator-status])')).toBeVisible();
-    await page.getByRole("button", { name: "OK", exact: true }).click();
+    await dismiss(page);
     // The result can show a moment before the refreshed page drops the answered card.
     if (id) await expect(page.locator(`article[aria-labelledby="${id}"]`)).toHaveCount(0);
   }
 }
 
-test("a new player can live their first term", async ({ page, isMobile }) => {
-  const email = `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.test`;
+const tab = (page: Page, name: string) => page.getByRole("navigation", { name: "Game" }).getByRole("link", { name, exact: true });
 
+test("a new player goes from the landing page to a lived first term", async ({ page }) => {
   // A different address per simulated player, so the per-IP sign-up limit applies as it would in real use.
   await page.setExtraHTTPHeaders({ "x-forwarded-for": `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250) + 1}` });
+
+  // 1. The landing page says what this is and offers one way in.
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Start at eighteen/);
+  await expect(page.getByRole("button", { name: /Start your life/ })).toBeInViewport();
+
+  // 2–3. Sign up.
   await page.goto("/signup");
-  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Email").fill(`e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.test`);
   await page.getByLabel("Password").fill("correct-horse-battery");
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/play\/new/);
 
-  // Onboarding
+  // 4–6. Who are you: a name, plus an optional nationality and hometown.
   await page.getByLabel("First name").fill("Wren");
   await page.getByLabel("Last name").fill("Calloway");
+  await page.getByRole("button", { name: /Where you're from/ }).click();
+  await page.getByRole("combobox", { name: "Nationality" }).fill("Cana");
+  await page.getByRole("option", { name: /Canada/ }).first().click();
+  await page.getByRole("combobox", { name: "Hometown" }).fill("Toron");
+  await page.getByRole("option", { name: /Toronto, Canada/ }).first().click();
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByText("First in the family").click();
+
+  // 7. A career direction, not a major or courses.
+  await page.getByRole("radio", { name: /Technology/ }).click();
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByText("Public university").click();
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: "Technology" }).click();
-  await page.locator("select").selectOption("cs");
-  await page.getByRole("button", { name: "Continue" }).click();
-  // How you grew up: answer all four moments.
-  for (const answer of ["Tell his mum exactly what happened", "Say it's yours", "Take the chip shop shifts", "Say no, and promise to visit every month"]) {
-    await page.getByRole("button", { name: answer }).click();
-  }
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: "Move in" }).click();
+
+  // 8–9. Personality is optional: skip it and start.
+  await expect(page.getByRole("heading", { name: "Your life begins" })).toBeVisible();
+  await page.getByRole("button", { name: "Start my life" }).click();
   await expect(page).toHaveURL(/\/play\/[0-9a-f-]{36}$/);
   const base = new URL(page.url()).pathname;
 
-  // Persisted header shows the real character
-  await expect(page.getByText("Wren Calloway").filter({ visible: true }).first()).toBeVisible();
-
-  // First decision (orientation evening) needs confirmation
+  // 10–11. Straight into the first decision, on Today, and make it.
+  await expect(page.getByText(/Good (morning|afternoon|evening), Wren/)).toBeVisible();
+  await expect(page.locator("article[aria-labelledby^='ev-']").first()).toBeVisible();
   await resolveDecisions(page);
 
-  // Meet the roommate, who is here at Wexler Hall
-  const theo = page.getByRole("listitem").filter({ hasText: /Theo|Someone you haven't met/ }).first();
-  if (await theo.isVisible().catch(() => false)) {
-    await theo.getByRole("button", { name: /Say hello|Spend time/ }).click();
-    await theo.getByRole("button").filter({ hasText: /Introduce|Chat/ }).first().click();
-    await expect(page.locator('[role="status"]:not([data-indicator-status])')).toBeVisible();
-    await page.getByRole("button", { name: "OK", exact: true }).click();
-  }
-
-  // Advance a day with the dock's Next day button; the feed starts a new day
+  // 12. Advance time.
   await page.getByRole("button", { name: /Next day/ }).click();
-  await expect(page.locator('[role="status"]:not([data-indicator-status])')).toContainText(/day/i);
-  await page.getByRole("button", { name: "OK", exact: true }).click();
+  await expect(result(page)).toContainText(/day/i);
+  await dismiss(page);
   await resolveDecisions(page);
 
-  // Skip ahead lives in its own sheet
-  await page.getByRole("link", { name: /Skip ahead a week/ }).click();
+  // 13–17. Every tab, then back to Today, with the tab bar always there.
+  await tab(page, "Explore").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Explore" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Worth going now" })).toBeVisible();
+  await tab(page, "People").click();
+  await expect(page.getByRole("heading", { level: 1, name: "People" })).toBeVisible();
+  await tab(page, "Career").click();
+  await expect(page.getByRole("heading", { level: 1, name: "Career" })).toBeVisible();
+  await expect(page.getByText("Your direction")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Technology/ })).toBeVisible();
+  await tab(page, "My Life").click();
+  await expect(page.getByRole("heading", { level: 1, name: "My Life" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Story" })).toBeVisible();
+  await tab(page, "Today").click();
+  await expect(page.getByRole("button", { name: /Next day/ })).toBeVisible();
+
+  // Skip ahead lives in its own sheet.
+  await page.getByRole("link", { name: /Skip ahead/ }).click();
   const skipSheet = page.getByRole("dialog", { name: "Skip ahead" });
   await skipSheet.getByRole("button", { name: "Live the next week" }).click();
-  await expect(skipSheet.locator('[role="status"]:not([data-indicator-status])')).toContainText(/days? passed/);
+  await expect(skipSheet.locator('[role="status"]')).toBeVisible();
   await skipSheet.getByRole("button", { name: "OK", exact: true }).click();
-  await page.goto(base);
 
-  // Academic milestone: skip to the end of term (resolving anything that blocks)
-  for (let i = 0; i < 12; i++) {
+  // A student job while term is on. The application result is a card (careers matter).
+  await page.goto(`${base}?sheet=work`);
+  await page.getByText(/more openings/).click().catch(() => {});
+  const cafe = page.getByRole("listitem").filter({ hasText: "Grindstone" }).first();
+  await cafe.getByRole("button", { name: "Apply" }).click();
+  await expect(page.locator('[role="status"]').first()).toBeVisible();
+  if (await result(page).isVisible().catch(() => false)) await dismiss(page);
+
+  // Live out the term: skip to each milestone until the free first term ends with grades.
+  const termEnd = page.getByText("To be continued");
+  for (let i = 0; i < 16; i++) {
+    await page.goto(base);
+    if (await termEnd.isVisible().catch(() => false)) break;
     await resolveDecisions(page);
     await page.goto(`${base}?sheet=time`);
-    const skip = page.getByRole("dialog", { name: "Skip ahead" }).getByRole("button", { name: "Skip to the next milestone" });
-    if (await skip.isDisabled()) {
-      await page.goto(base);
-      continue;
-    }
+    const sheet = page.getByRole("dialog", { name: "Skip ahead" });
+    const skip = sheet.getByRole("button", { name: "Skip to the next milestone" });
+    if (!(await skip.isVisible().catch(() => false)) || (await skip.isDisabled())) continue;
     await skip.click();
     await page.getByRole("button", { name: "Commit to this" }).click();
-    await expect(page.locator('[role="status"]:not([data-indicator-status])')).toBeVisible();
-    await page.getByRole("button", { name: "OK", exact: true }).click();
-    await page.goto(`${base}?sheet=work`);
-    await expect(page.getByRole("dialog", { name: "School & work" })).toBeVisible();
-    if (await page.getByText(/Transcript \(\d+ courses\)/).isVisible().catch(() => false)) break;
-    await page.goto(base);
+    // The result stays readable even when this skip is the one that ends the free term.
+    await expect(sheet.locator('[role="status"]')).toBeVisible();
+    await sheet.getByRole("button", { name: "OK", exact: true }).click();
   }
-  const work = page.getByRole("dialog", { name: "School & work" });
-  await expect(work.getByText(/Transcript \(\d+ courses\)/)).toBeVisible();
+  await expect(termEnd).toBeVisible();
+  await expect(page.getByRole("link", { name: /Find out what happens next|Save your progress and keep going/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Share your term" })).toBeVisible();
 
-  // Apply for an opportunity (the café job is open to anyone)
-  const cafe = work.getByRole("listitem").filter({ hasText: "Grindstone" }).first();
-  await cafe.getByRole("button", { name: "Apply" }).click();
-  await expect(work.locator('[role="status"]:not([data-indicator-status])')).toBeVisible();
+  // The first term was really graded.
+  await page.goto(`${base}?sheet=work`);
+  await expect(page.getByText(/Transcript \(\d+ courses\)/)).toBeVisible();
 
-  // Story timeline reflects real events
-  await page.goto(`${base}?sheet=life`);
-  const life = page.getByRole("dialog", { name: "My life" });
-  await expect(life.getByRole("heading", { name: "My Story" })).toBeVisible();
-  await expect(life.locator("ol li").first()).toBeVisible();
-
-  // Persistence: a reload shows the same advanced day in the feed
+  // 18. Persistence: a reload shows the same day.
   await page.goto(base);
-  const today = page.getByRole("heading", { level: 2 }).filter({ hasText: "Today" });
-  const date = (await today.textContent())?.replace("Today", "").trim();
+  const dated = await page.locator("header p").filter({ hasText: /·/ }).first().textContent();
   await page.reload();
-  if (!isMobile && date) await expect(page.getByRole("heading", { level: 2 }).filter({ hasText: date })).toBeVisible();
+  await expect(page.locator("header p").filter({ hasText: /·/ }).first()).toHaveText(dated!);
 });

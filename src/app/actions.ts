@@ -201,7 +201,7 @@ export async function unlockFullGame(_: FormState, form: FormData): Promise<Form
   if (!(await rateLimit(`unlock:${user.id}`, 5, 60_000))) return { error: "Too many attempts. Wait a minute and try again." };
   track(user.id, "unlock_requested");
   if ((await getAccess(user.id)).fullGame) redirect(returnTo(form.get("return")));
-  if (!devUnlockEnabled()) return { error: "Purchases aren't open yet. Your first year stays saved and free to play." };
+  if (!devUnlockEnabled()) return { error: "Purchases aren't open yet. Your first term stays saved and free to play." };
   try {
     await grantEntitlement(user.id, "full_game", "dev_grant");
   } catch (err) {

@@ -16,7 +16,7 @@ export function UnlockForm({ returnTo, available, priceLabel }: { returnTo: stri
       {available && process.env.NODE_ENV !== "production" && (
         <p className="text-[12.5px] text-caution">Development build: payments aren&apos;t connected, so this unlocks without charging.</p>
       )}
-      {!available && <p className="text-[12.5px] text-muted">Payments aren&apos;t open yet. Your first year stays saved and free to play.</p>}
+      {!available && <p className="text-[12.5px] text-muted">Payments aren&apos;t open yet. Your first term stays saved and free to play.</p>}
       {state.error && (
         <p role="alert" className="text-[13.5px] text-negative">
           {state.error}

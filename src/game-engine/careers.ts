@@ -175,6 +175,11 @@ export function applicationScore(state: GameState, pos: PositionDef): { score: n
     score += 6;
     factors.push("research experience");
   }
+  const family = TRACK_BY_KEY[pos.trackKey]?.family;
+  if (family && state.character.flags[`credit_${family}`]) {
+    score += 8;
+    factors.push(family === "creative" ? "a strong portfolio" : "real experience in the field");
+  }
   const projects = Number(state.character.flags.projects ?? 0);
   if (projects > 0 && pos.trackKey === "software") {
     score += Math.min(8, projects * 2);
@@ -418,6 +423,13 @@ export function workFocus(c: CareerRecord, focusKey: string): WorkFocusDef | und
   return TRACK_BY_KEY[c.trackKey]?.focuses.find((f) => f.key === focusKey);
 }
 
+const CREATIVE_MILESTONES = {
+  first: { title: "Your first piece went out into the world", body: "Somewhere in Larkhaven, a stranger is looking at something you made." },
+  credit: { title: "Built a portfolio people ask about", body: "Four finished pieces you're proud of. Studios have started replying to your emails." },
+  good: "Something good happened on the page today. You can feel it.",
+  bad: "You made something, then unmade most of it. That's the job.",
+};
+
 /** Resolve a day (or shift) of work. Returns a short narrative line. */
 export function doWork(tx: Tx, c: CareerRecord, focus: WorkFocusDef, overtime: boolean): string {
   const { state } = tx;
@@ -464,6 +476,26 @@ export function doWork(tx: Tx, c: CareerRecord, focus: WorkFocusDef, overtime: b
       earn(tx, pay, "income", `${ORG_BY_KEY[c.orgKey]?.name} shift (incl. $${(tips / 100).toFixed(2)} tips)`);
       c.metrics.shifts = (c.metrics.shifts ?? 0) + 1;
       line = output > 0.6 ? "A busy shift that flew by. The regulars are starting to know your name." : "A long shift. Your feet hurt, but you got paid.";
+      break;
+    }
+    case "portfolio": {
+      // Student jobs are paid per hour; graduate roles are salaried like everyone else.
+      if (c.kind === "part_time") earn(tx, Math.round(c.payCents * focus.hours), "income", `${ORG_BY_KEY[c.orgKey]?.name} ${track.family === "creative" ? "commission" : "shift"}`);
+      c.metrics.portfolio = round1((c.metrics.portfolio ?? 0) + output * (focus.metric === "portfolio" ? 7 : 3));
+      const m = track.milestones ?? CREATIVE_MILESTONES;
+      // Milestones are per career family, so a student job and the graduate role build one record.
+      const piecesFlag = `${track.family}Pieces`;
+      const creditFlag = `credit_${track.family}`;
+      const pieces = Math.floor((c.metrics.portfolio ?? 0) / 25);
+      if (pieces > Number(state.character.flags[piecesFlag] ?? 0)) {
+        state.character.flags[piecesFlag] = pieces;
+        if (pieces === 1) addStory(tx, { category: "career", ...m.first, significance: 2 });
+        if (pieces === 4 && !state.character.flags[creditFlag]) {
+          state.character.flags[creditFlag] = true;
+          addStory(tx, { category: "career", ...m.credit, significance: 2 });
+        }
+      }
+      line = focus.key === "pitch" ? (output > 0.7 ? "It landed. The room stopped taking notes and started nodding." : "They'll \"take it away and think\". You know what that means.") : output > 0.7 ? m.good : m.bad;
       break;
     }
     case "research": {

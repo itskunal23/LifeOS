@@ -33,9 +33,9 @@ async function pick(page: Page, combobox: string, search: string, option: RegExp
 async function createCharacter(page: Page, c: Choices) {
   await page.getByLabel("First name").fill("Asha");
   await page.getByLabel("Last name").fill("Rao");
-  await page.getByRole("button", { name: "Continue" }).click();
 
-  // Where are you coming from?
+  // Where you're from is folded away on the first step, and all of it is optional.
+  if (c.nationality || c.cultures?.length || c.hometown) await page.getByRole("button", { name: /Where you're from/ }).click();
   if (c.nationality) await pick(page, "Nationality", c.nationality.search, c.nationality.option);
   if (c.cultures?.length) {
     await page.getByRole("button", { name: /Cultural background/ }).click();
@@ -48,20 +48,20 @@ async function createCharacter(page: Page, c: Choices) {
     await page.getByRole("button", { name: `Add “${c.hometown.custom}” as my hometown` }).click();
     await pick(page, "Country it's in", c.hometown.countrySearch, c.hometown.country);
   }
-  await page.getByText("First in the family").click();
   await page.getByRole("button", { name: "Continue" }).click();
-
-  await page.getByText("Public university").click();
+  await page.getByRole("radio", { name: /Technology/ }).click();
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: "Technology" }).click();
-  await page.getByRole("button", { name: "Continue" }).click();
-  for (const answer of ["Tell his mum exactly what happened", "Say it's yours", "Take the chip shop shifts", "Say no, and promise to visit every month"]) {
-    await page.getByRole("button", { name: answer }).click();
-  }
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: "Move in" }).click();
+  await page.getByRole("button", { name: "Start my life" }).click();
   await expect(page).toHaveURL(/\/play\/[0-9a-f-]{36}$/);
   return new URL(page.url()).pathname;
+}
+
+/** My Life, with its folded profile opened. */
+async function openProfile(page: Page, base: string): Promise<Locator> {
+  await page.goto(`${base}?sheet=life`);
+  const life = page.getByRole("region", { name: "My Life" });
+  await life.getByText("Profile and where you're from").click();
+  return life;
 }
 
 test("Indian, South Asian, from Mumbai: chosen, shown, persisted and editable", async ({ page }) => {
@@ -72,8 +72,7 @@ test("Indian, South Asian, from Mumbai: chosen, shown, persisted and editable", 
     hometown: { search: "Mumb", option: /Mumbai, India/ },
   });
 
-  await page.goto(`${base}?sheet=life`);
-  const profile = page.getByRole("dialog", { name: "My life" });
+  const profile = await openProfile(page, base);
   await expect(nationality(profile)).toHaveText(/India$/);
   await expect(row(profile, "Mumbai, India")).toBeVisible();
   await expect(profile.getByText("South Asian")).toBeVisible();
@@ -81,6 +80,7 @@ test("Indian, South Asian, from Mumbai: chosen, shown, persisted and editable", 
   await expect(page.getByText(/You grew up in Mumbai, India, and now you've moved to Larkhaven/)).toBeVisible();
 
   await page.reload();
+  await profile.getByText("Profile and where you're from").click();
   await expect(row(profile, "Mumbai, India")).toBeVisible();
 
   // Edit: move the hometown to Pune.
@@ -92,6 +92,7 @@ test("Indian, South Asian, from Mumbai: chosen, shown, persisted and editable", 
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await page.reload();
+  await profile.getByText("Profile and where you're from").click();
   await expect(row(profile, "Pune, India")).toBeVisible();
 });
 
@@ -102,8 +103,7 @@ test("an American who grew up in London, with a mixed background", async ({ page
     cultures: ["Mixed / Multiracial", "Black / African descent", "White / European descent"],
     hometown: { search: "Lond", option: /London, United Kingdom/ },
   });
-  await page.goto(`${base}?sheet=life`);
-  const profile = page.getByRole("dialog", { name: "My life" });
+  const profile = await openProfile(page, base);
   await expect(nationality(profile)).toHaveText(/United States$/);
   await expect(row(profile, "London, United Kingdom")).toBeVisible();
   await expect(profile.getByText("Mixed / Multiracial, Black / African descent, White / European descent")).toBeVisible();
@@ -116,8 +116,7 @@ test("a custom hometown and a self-described background", async ({ page }) => {
     selfDescribe: "Tamil and Malaysian",
     hometown: { custom: "Tiruchirappalli", countrySearch: "Ind", country: /\bIndia\b/ },
   });
-  await page.goto(`${base}?sheet=life`);
-  const profile = page.getByRole("dialog", { name: "My life" });
+  const profile = await openProfile(page, base);
   await expect(row(profile, "Tiruchirappalli, India")).toBeVisible();
   await expect(profile.getByText("Tamil and Malaysian")).toBeVisible();
   await expect(profile.getByText("Nationality")).toHaveCount(0);
@@ -126,8 +125,7 @@ test("a custom hometown and a self-described background", async ({ page }) => {
 test("skipping every optional field", async ({ page }) => {
   await signUp(page);
   const base = await createCharacter(page, {});
-  await page.goto(`${base}?sheet=life`);
-  const profile = page.getByRole("dialog", { name: "My life" });
+  const profile = await openProfile(page, base);
   await expect(profile.getByText("Nationality")).toHaveCount(0);
   await expect(profile.getByText("Grew up in")).toHaveCount(0);
   await expect(profile.getByText("Cultural background")).toHaveCount(0);

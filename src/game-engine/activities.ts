@@ -248,7 +248,7 @@ const ACTIVITIES: ActivityDef[] = [
         hours: 1,
         energy: 2,
         costCents: 0,
-        benefits: ["Wellbeing", "Chance to meet someone new"],
+        benefits: ["Mood", "Chance to meet someone new"],
         risks: [],
         certainty: "uncertain",
         priority: 6,
@@ -275,7 +275,7 @@ const ACTIVITIES: ActivityDef[] = [
     locations: ["fenwick_hall"],
     list: (s) =>
       isStudent(s)
-        ? one({ label: "Hang out in the common room", description: "Someone's always making toast.", level: "activity", hours: 1, energy: 4, costCents: 0, benefits: ["Time with your floor", "Wellbeing"], risks: [], certainty: "likely", priority: 5 })
+        ? one({ label: "Hang out in the common room", description: "Someone's always making toast.", level: "activity", hours: 1, energy: 4, costCents: 0, benefits: ["Time with your floor", "Mood"], risks: [], certainty: "likely", priority: 5 })
         : [],
     resolve: (tx) => {
       adjustStat(tx, "wellbeing", 3);
@@ -296,7 +296,7 @@ const ACTIVITIES: ActivityDef[] = [
       const theo = npcByKey(s, "theo");
       const rel = theo ? relationshipFor(s, theo.id) : undefined;
       if (!theo || !rel || rel.flags.livingTogether === false || !peopleAt(s, "fenwick_hall").some((n) => n.id === theo.id)) return [];
-      return one({ label: "Game night with Theo", description: "He's been wanting to show you a roguelike he's 'studying'.", level: "activity", hours: 2.5, energy: 6, costCents: 0, benefits: ["Theo", "Wellbeing", "Creativity"], risks: ["Time"], certainty: "certain", priority: 4 });
+      return one({ label: "Game night with Theo", description: "He's been wanting to show you a roguelike he's 'studying'.", level: "activity", hours: 2.5, energy: 6, costCents: 0, benefits: ["Theo", "Mood", "Creativity"], risks: ["Time"], certainty: "certain", priority: 4 });
     },
     gate: (s) => (s.save.hour < 18 ? "Evenings only. He's got class." : null),
     resolve: (tx) => {
@@ -314,7 +314,7 @@ const ACTIVITIES: ActivityDef[] = [
   {
     key: "call_home",
     locations: "home",
-    list: () => one({ label: "Call home", description: "Someone's going to ask if you're eating properly.", level: "quick", hours: 0.75, energy: 2, costCents: 0, benefits: ["Wellbeing", "Less stress"], risks: [], certainty: "certain", priority: 8 }),
+    list: () => one({ label: "Call home", description: "Someone's going to ask if you're eating properly.", level: "quick", hours: 0.75, energy: 2, costCents: 0, benefits: ["Better mood"], risks: [], certainty: "certain", priority: 8 }),
     gate: (s) => (s.character.flags.calledHomeDay === s.save.day ? "You already called today." : s.save.hour >= 23 ? "Too late to call." : null),
     resolve: (tx) => {
       tx.state.character.flags.calledHomeDay = tx.state.save.day;
@@ -370,7 +370,7 @@ const ACTIVITIES: ActivityDef[] = [
   {
     key: "workout",
     locations: ["ridgeline_rec"],
-    list: () => one({ label: "Work out", description: "Weights and the rowing machines.", level: "activity", hours: 1.5, energy: 18, costCents: 0, benefits: ["Fitness", "Less stress"], risks: [], certainty: "certain", priority: 4 }),
+    list: () => one({ label: "Work out", description: "Weights and the rowing machines.", level: "activity", hours: 1.5, energy: 18, costCents: 0, benefits: ["Fitness", "Better mood"], risks: [], certainty: "certain", priority: 4 }),
     resolve: (tx) => {
       gainSkill(tx, "fitness", 14);
       adjustStat(tx, "stress", -6);
@@ -382,7 +382,7 @@ const ACTIVITIES: ActivityDef[] = [
   {
     key: "swim",
     locations: ["ridgeline_rec"],
-    list: () => one({ label: "Swim laps", description: "Twenty lengths and a long shower.", level: "activity", hours: 1, energy: 10, costCents: 0, benefits: ["Fitness", "Much less stress"], risks: [], certainty: "certain", priority: 5 }),
+    list: () => one({ label: "Swim laps", description: "Twenty lengths and a long shower.", level: "activity", hours: 1, energy: 10, costCents: 0, benefits: ["Fitness", "Much better mood"], risks: [], certainty: "certain", priority: 5 }),
     resolve: (tx) => {
       gainSkill(tx, "fitness", 9);
       adjustStat(tx, "stress", -9);
@@ -412,7 +412,7 @@ const ACTIVITIES: ActivityDef[] = [
   {
     key: "lunch",
     locations: ["grindstone"],
-    list: () => one({ label: "Have lunch", description: "Soup of the day and whatever's left of the bread.", level: "activity", hours: 1, energy: -8, costCents: 11_00, benefits: ["Wellbeing", "Energy"], risks: [], certainty: "certain", priority: 6 }),
+    list: () => one({ label: "Have lunch", description: "Soup of the day and whatever's left of the bread.", level: "activity", hours: 1, energy: -8, costCents: 11_00, benefits: ["Mood", "Energy"], risks: [], certainty: "certain", priority: 6 }),
     gate: (s) => (s.save.hour < 11 || s.save.hour > 15 ? "Lunch is served 11am–3pm." : null),
     resolve: (tx) => {
       spend(tx, 11_00, "food", "Lunch at The Grindstone");
@@ -425,7 +425,7 @@ const ACTIVITIES: ActivityDef[] = [
   {
     key: "eat_out",
     locations: ["old_town"],
-    list: () => one({ label: "Eat out in Old Town", description: "Dumplings, fish, or the Ethiopian place with the queue.", level: "activity", hours: 1.5, energy: -10, costCents: 26_00, benefits: ["Wellbeing", "Energy"], risks: ["Money"], certainty: "certain", priority: 6 }),
+    list: () => one({ label: "Eat out in Old Town", description: "Dumplings, fish, or the Ethiopian place with the queue.", level: "activity", hours: 1.5, energy: -10, costCents: 26_00, benefits: ["Mood", "Energy"], risks: ["Money"], certainty: "certain", priority: 6 }),
     resolve: (tx) => {
       spend(tx, 26_00, "food", "Dinner in Old Town");
       adjustStat(tx, "energy", 10);
@@ -436,7 +436,7 @@ const ACTIVITIES: ActivityDef[] = [
   {
     key: "market",
     locations: ["old_town"],
-    list: (s) => (weekday(s.save.day) === 5 ? one({ label: "Saturday market", description: "Bread, records, second-hand cameras and a man selling exclusively honey.", level: "activity", hours: 2, energy: 6, costCents: 12_00, benefits: ["Wellbeing", "Creativity", "Might run into someone"], risks: [], certainty: "likely", priority: 4 }) : []),
+    list: (s) => (weekday(s.save.day) === 5 ? one({ label: "Saturday market", description: "Bread, records, second-hand cameras and a man selling exclusively honey.", level: "activity", hours: 2, energy: 6, costCents: 12_00, benefits: ["Mood", "Creativity", "Might run into someone"], risks: [], certainty: "likely", priority: 4 }) : []),
     gate: (s) => (s.save.hour > 15 ? "The market packs up at 3pm." : null),
     resolve: (tx) => {
       spend(tx, 12_00, "shopping", "Saturday market");
@@ -459,7 +459,7 @@ const ACTIVITIES: ActivityDef[] = [
   {
     key: "night_out",
     locations: ["the_lantern"],
-    list: () => one({ label: "Stay for the band", description: "Whoever's playing, it's loud and it's local.", level: "activity", hours: 3.5, energy: 15, costCents: 22_00, benefits: ["Wellbeing", "Much less stress", "Time with whoever's here"], risks: ["Tired tomorrow"], certainty: "likely", priority: 3 }),
+    list: () => one({ label: "Stay for the band", description: "Whoever's playing, it's loud and it's local.", level: "activity", hours: 3.5, energy: 15, costCents: 22_00, benefits: ["Much better mood", "Time with whoever's here"], risks: ["Tired tomorrow"], certainty: "likely", priority: 3 }),
     gate: (s) => (s.save.hour < 19 ? "Doors open at 7pm." : s.save.hour > 22 ? "Last set's nearly over." : null),
     resolve: (tx) => {
       spend(tx, 22_00, "social", "Night at The Lantern");
@@ -505,7 +505,7 @@ const ACTIVITIES: ActivityDef[] = [
   {
     key: "volunteer",
     locations: ["st_aurelia"],
-    list: (s) => (isWeekend(s.save.day) ? one({ label: "Volunteer shift", description: "Wayfinding, wheelchairs and a lot of tea for worried families.", level: "activity", hours: 3, energy: 16, costCents: 0, benefits: ["Communication", "Wellbeing", "Healthcare experience"], risks: [], certainty: "certain", priority: 4 }) : []),
+    list: (s) => (isWeekend(s.save.day) ? one({ label: "Volunteer shift", description: "Wayfinding, wheelchairs and a lot of tea for worried families.", level: "activity", hours: 3, energy: 16, costCents: 0, benefits: ["Communication", "Mood", "Healthcare experience"], risks: [], certainty: "certain", priority: 4 }) : []),
     gate: (s) => (s.save.hour > 14 ? "The last volunteer shift starts at 2pm." : null),
     resolve: (tx) => {
       gainSkill(tx, "communication", 10);
@@ -517,7 +517,7 @@ const ACTIVITIES: ActivityDef[] = [
   {
     key: "tutor",
     locations: ["brookside_school"],
-    list: (s) => (!isWeekend(s.save.day) ? one({ label: "Tutor at homework club", description: "Fractions, spelling, and one kid who only wants to talk about sharks.", level: "activity", hours: 2, energy: 12, costCents: 0, benefits: ["Communication", "Leadership", "Wellbeing"], risks: [], certainty: "certain", priority: 4 }) : []),
+    list: (s) => (!isWeekend(s.save.day) ? one({ label: "Tutor at homework club", description: "Fractions, spelling, and one kid who only wants to talk about sharks.", level: "activity", hours: 2, energy: 12, costCents: 0, benefits: ["Communication", "Leadership", "Mood"], risks: [], certainty: "certain", priority: 4 }) : []),
     resolve: (tx) => {
       gainSkill(tx, "communication", 14);
       gainSkill(tx, "leadership", 8);
@@ -528,7 +528,7 @@ const ACTIVITIES: ActivityDef[] = [
   {
     key: "watch_game",
     locations: ["cormorant_arena"],
-    list: (s) => ([4, 5].includes(weekday(s.save.day)) ? one({ label: "Watch the Gulls play", description: "Cheap seats, loud crowd.", level: "activity", hours: 3, energy: 8, costCents: 28_00, benefits: ["Wellbeing", "Much less stress"], risks: ["Money"], certainty: "certain", priority: 4 }) : []),
+    list: (s) => ([4, 5].includes(weekday(s.save.day)) ? one({ label: "Watch the Gulls play", description: "Cheap seats, loud crowd.", level: "activity", hours: 3, energy: 8, costCents: 28_00, benefits: ["Much better mood"], risks: ["Money"], certainty: "certain", priority: 4 }) : []),
     gate: (s) => (s.save.hour < 18 || s.save.hour > 20 ? "Tip-off is at 7pm." : null),
     resolve: (tx) => {
       spend(tx, 28_00, "social", "Gulls game");

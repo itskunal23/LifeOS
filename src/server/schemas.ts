@@ -26,6 +26,7 @@ export const actionInputSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("share"), storyId: id }),
   z.object({ type: z.literal("goal"), goalKey: key, adopt: z.boolean() }),
   z.object({ type: z.literal("read_messages"), npcId: id }),
+  z.object({ type: z.literal("direction"), direction: key }),
 ]);
 
 const name = z
@@ -42,12 +43,13 @@ export const newLifeSchema = z.object({
   lastName: name,
   pronouns: z.enum(["he", "she", "they"]),
   background: key,
-  interests: z.array(key).min(1, "Pick at least one interest").max(3, "Pick up to three"),
+  interests: z.array(key).max(3, "Pick up to three"),
   tendencies: z.object({ openness: tendency, conscientiousness: tendency, extraversion: tendency, agreeableness: tendency, resilience: tendency }).partial(),
   intendedMajor: key.nullable(),
   goals: z.array(key).max(2),
   university: z.object({ seed: z.uuid(), type: z.enum(["public", "private", "tech"]) }),
-  childhood: z.object({ age7: key, age13: key, age16: key, summer: key }, { error: "Answer all four moments." }),
+  childhood: z.object({ age7: key, age13: key, age16: key, summer: key }, { error: "Answer all four moments." }).optional(),
+  direction: key.nullable().optional(),
   identity: identitySchema,
 });
 

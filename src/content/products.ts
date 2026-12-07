@@ -15,10 +15,10 @@ export const FULL_GAME: ProductDef = {
   key: "full_game",
   kind: "unlock",
   name: "LifeOS: the full life",
-  tagline: "Keep living this life past the first year, for as long as you like.",
+  tagline: "Keep living this life past the first term, for as long as you like.",
   includes: [
-    "Every year after the first: internships, graduation, your first job and life after graduation",
-    "Careers in engineering, game development, consulting, operations and research, with promotions and reviews",
+    "Everything after the first term: spring, internships, graduation, your first job and life after",
+    "Careers in engineering, game development, consulting, operations, research and the creative industries, with promotions and reviews",
     "Up to 6 lives at once instead of 2",
     "Three more backgrounds to start from",
   ],
@@ -31,4 +31,4 @@ export const EXPANSIONS: ProductDef[] = [];
 
 export const SAVE_SLOTS = { free: 2, full: 6 } as const;
 
-export const FREE_TIER_SUMMARY = "The whole first year is free: two terms, your first exams, and everyone you meet.";
+export const FREE_TIER_SUMMARY = "Your whole first term is free: move-in, midterms, finals, your first grades, and everyone you meet.";

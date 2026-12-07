@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Lock, MapPin } from "lucide-react";
 import { ActionButton } from "@/components/game/action-button";
+import { ClampedText } from "@/components/game/clamped-text";
 import { PersonRow } from "@/components/game/person-row";
 import { money } from "@/components/game/preview";
 import { Empty, SectionTitle } from "@/components/ui/meter";
@@ -15,56 +16,57 @@ export async function PlacesPanel({ saveId, at }: { saveId: string; at: string |
   const v = exploreView(s, at);
   const sel = v.selected;
   const districts = [...new Set(v.locations.map((l) => l.district))];
+  // Open places with people you know first, then the closest.
+  const met = (l: (typeof v.locations)[number]) => l.people.filter((p) => p.met).length;
+  const picks = v.locations
+    .filter((l) => !l.here && l.open && !l.locked)
+    .sort((a, b) => met(b) - met(a) || a.travelLabel.localeCompare(b.travelLabel, undefined, { numeric: true }))
+    .slice(0, 5);
 
   return (
-    <div className="flex flex-col gap-12">
-      <nav aria-labelledby="elsewhere" className="order-last space-y-6">
-        <header>
-          <h2 id="elsewhere" className="font-display text-[19px] font-semibold">Around {v.city.name}</h2>
-          <p className="mt-1 text-[13.5px] leading-relaxed text-muted">{v.city.description}</p>
-        </header>
-        {districts.map((d) => (
-          <div key={d}>
-            <p className="eyebrow mb-1">{d}</p>
-            <ul>
-              {v.locations
-                .filter((l) => l.district === d)
-                .map((l) => (
-                  <li key={l.key}>
-                    <Link
-                      href={sheetHref(saveId, "places", { at: l.key })}
-                      replace
-                      aria-current={sel?.key === l.key ? "true" : undefined}
-                      className={cn("-mx-3 flex items-center gap-2 rounded-md px-3 py-2 text-[14px]", sel?.key === l.key ? "bg-sunken text-ink" : "text-ink-soft hover:bg-sunken/60")}
-                    >
-                      {l.here ? <MapPin aria-label="You're here" className="size-3.5 text-accent" /> : l.locked ? <Lock aria-hidden className="size-3.5 text-faint" /> : <span className="size-3.5" />}
-                      <span className={cn("flex-1", (!l.open || l.locked) && "text-muted")}>{l.name}</span>
-                      {l.people.some((p) => p.met) && <span className="font-mono text-[11px] text-faint">{l.people.filter((p) => p.met).length}</span>}
-                    </Link>
-                  </li>
-                ))}
-            </ul>
-          </div>
-        ))}
+    <div className="flex flex-col gap-8">
+      <nav aria-labelledby="elsewhere" className="order-last space-y-3">
+        <h2 id="elsewhere" className="px-1 text-[13px] font-semibold uppercase tracking-wide text-muted">
+          Worth going now
+        </h2>
+        <ul className="divide-y divide-line rounded-2xl bg-surface px-4">
+          {picks.map((l) => (
+            <PlaceLink key={l.key} l={l} saveId={saveId} selected={sel?.key === l.key} />
+          ))}
+        </ul>
+        <details className="group rounded-2xl bg-surface px-4">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-[15px] font-medium [&::-webkit-details-marker]:hidden">
+            All of {v.city.name}
+            <span className="text-muted transition-transform group-open:rotate-90">›</span>
+          </summary>
+          <p className="text-[13px] leading-snug text-muted">{v.city.description}</p>
+          {districts.map((d) => (
+            <div key={d} className="mt-3">
+              <p className="eyebrow">{d}</p>
+              <ul className="divide-y divide-line">
+                {v.locations
+                  .filter((l) => l.district === d)
+                  .map((l) => (
+                    <PlaceLink key={l.key} l={l} saveId={saveId} selected={sel?.key === l.key} />
+                  ))}
+              </ul>
+            </div>
+          ))}
+          <div className="h-3" />
+        </details>
       </nav>
 
       {sel ? (
-        <article className="min-w-0 space-y-8">
+        <article className="min-w-0 space-y-6">
           <header>
             <p className="eyebrow">
-              {sel.kind}, {sel.hours}, {sel.open ? "Open now" : "Closed now"}
+              {sel.here ? "You're here" : sel.kind}, {sel.open ? "open now" : "closed now"}, {sel.hours}
             </p>
-            <h2 className="mt-2 font-display text-[28px] font-semibold leading-tight">{sel.name}</h2>
-            <p className="prose-story mt-2 max-w-prose">{sel.description}</p>
+            <h2 className="mt-1 text-[22px] font-bold leading-tight tracking-tight">{sel.name}</h2>
+            <ClampedText text={sel.description} lines={3} className="mt-1.5 text-[15px] leading-snug text-ink-soft" />
             <div className="mt-4 flex flex-wrap items-center gap-3">
-              {sel.here ? (
-                <span className="inline-flex items-center gap-1.5 text-[13.5px] text-accent">
-                  <MapPin aria-hidden className="size-4" /> You&apos;re here
-                </span>
-              ) : (
-                <ActionButton action={{ type: "travel", to: sel.key }} label={`Go to ${sel.name}`} variant="primary" blocked={sel.locked} quiet />
-              )}
-              {!sel.here && <span className="font-mono text-[12px] text-muted">{sel.travelLabel}</span>}
+              {!sel.here && <ActionButton action={{ type: "travel", to: sel.key }} label={`Go to ${sel.name}`} variant="primary" className="min-h-11 rounded-full px-5" blocked={sel.locked} quiet />}
+              {!sel.here && <span className="text-[12.5px] text-muted">{sel.travelLabel}</span>}
             </div>
           </header>
 
@@ -73,7 +75,7 @@ export async function PlacesPanel({ saveId, at }: { saveId: string; at: string |
             {sel.activities.length === 0 ? (
               <Empty>{sel.purpose}</Empty>
             ) : (
-              <div className="divide-y divide-line">
+              <div className="divide-y divide-line rounded-2xl bg-surface px-4">
                 {sel.activities.map((a) =>
                   sel.here ? (
                     <ActionButton key={`${a.key}-${a.targetId ?? ""}`} action={{ type: "activity", key: a.key, targetId: a.targetId }} label={a.label} description={a.description} preview={a} level={a.level} blocked={a.blocked} />
@@ -138,5 +140,21 @@ export async function PlacesPanel({ saveId, at }: { saveId: string; at: string |
         <Empty>Choose a place.</Empty>
       )}
     </div>
+  );
+}
+
+function PlaceLink({ l, saveId, selected }: { l: ReturnType<typeof exploreView>["locations"][number]; saveId: string; selected: boolean }) {
+  const known = l.people.filter((p) => p.met);
+  return (
+    <li>
+      <Link href={sheetHref(saveId, "places", { at: l.key })} replace scroll={false} aria-current={selected ? "true" : undefined} className={cn("flex min-h-12 items-center gap-2.5 py-2 text-[15px] active:opacity-60", selected ? "text-accent" : "text-ink")}>
+        {l.here ? <MapPin aria-label="You're here" className="size-4 shrink-0 text-accent" /> : l.locked ? <Lock aria-hidden className="size-4 shrink-0 text-faint" /> : <span className="size-4 shrink-0" />}
+        <span className="min-w-0 flex-1">
+          <span className={cn("block truncate font-medium", (!l.open || l.locked) && "text-muted")}>{l.name}</span>
+          {known.length > 0 && <span className="block truncate text-[12.5px] text-muted">{known.map((p) => p.name).join(", ")} {known.length === 1 ? "is" : "are"} there</span>}
+        </span>
+        <span className="shrink-0 text-[12.5px] text-muted">{l.here ? "Here" : !l.open ? "Closed" : l.travelLabel}</span>
+      </Link>
+    </li>
   );
 }

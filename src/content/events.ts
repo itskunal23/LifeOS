@@ -1,4 +1,6 @@
 import { CLUBS, CLUB_BY_KEY } from "@/content/clubs";
+import { DIRECTION_EVENTS } from "@/content/direction-events";
+import { WILD_EVENTS } from "@/content/wild-events";
 import { COURSE_BY_KEY, MAJORS } from "@/content/academics";
 import { POSITION_BY_KEY, POSITIONS, TRACK_BY_KEY } from "@/content/careers";
 import { ORG_BY_KEY } from "@/content/world";
@@ -252,7 +254,7 @@ const roommateFriction: EventDef = {
     {
       key: "slide",
       label: "Let it slide",
-      preview: () => ({ benefits: ["Avoid a confrontation"], risks: ["Tired mornings", "Stress"], certainty: "certain" }),
+      preview: () => ({ benefits: ["Avoid a confrontation"], risks: ["Tired mornings", "Worse mood"], certainty: "certain" }),
       resolve: (tx) => {
         adjustStat(tx, "stress", 6);
         adjustStat(tx, "energy", -8);
@@ -291,7 +293,7 @@ const midterms: EventDef = {
     {
       key: "all_nighter",
       label: "Pull an all-nighter",
-      preview: () => ({ hours: 6, energy: 40, benefits: ["Big boost to understanding in every course"], risks: ["Exhaustion", "Stress", "You might crash"], certainty: "uncertain" }),
+      preview: () => ({ hours: 6, energy: 40, benefits: ["Big boost to understanding in every course"], risks: ["Exhaustion", "Worse mood", "You might crash"], certainty: "uncertain" }),
       resolve: (tx) => {
         spendHours(tx, 6);
         adjustStat(tx, "energy", -40);
@@ -323,7 +325,7 @@ const midterms: EventDef = {
     {
       key: "steady",
       label: "Stick to your routine",
-      preview: () => ({ hours: 2, benefits: ["Stay rested", "Less stress"], risks: ["Smaller boost"], certainty: "certain" }),
+      preview: () => ({ hours: 2, benefits: ["Stay rested", "Better mood"], risks: ["Smaller boost"], certainty: "certain" }),
       resolve: (tx) => {
         spendHours(tx, 2);
         adjustStat(tx, "stress", -4);
@@ -622,7 +624,7 @@ const interview: EventDef = {
   body: (s, ev) => {
     const pos = POSITION_BY_KEY[String(ev.context.positionKey)];
     const track = TRACK_BY_KEY[pos?.trackKey ?? ""];
-    const style = track?.mechanic === "engagement" ? "a case interview: a real client problem, solved out loud" : track?.mechanic === "sprint" ? "a technical interview: a problem to solve live, then questions about something you've built" : "a conversation about why you want the role";
+    const style = track?.mechanic === "engagement" ? "a case interview: a real client problem, solved out loud" : track?.mechanic === "sprint" ? "a technical interview: a problem to solve live, then questions about something you've built" : track?.mechanic === "portfolio" ? "a portfolio review: walk them through your best work, then a quick brief to sketch on the spot" : "a conversation about why you want the role";
     const app = s.applications.find((a) => a.id === ev.context.applicationId);
     return `${ORG_BY_KEY[pos?.orgKey ?? ""]?.name} has invited you to ${style}. ${app?.note ?? ""} How you prepare is up to you.`;
   },
@@ -846,7 +848,7 @@ const housing: EventDef = {
     {
       key: "shared_house",
       label: "A cheap room in a shared house",
-      preview: () => ({ benefits: ["Rent $620/month"], risks: ["Strangers' dishes", "Wellbeing"], certainty: "certain" }),
+      preview: () => ({ benefits: ["Rent $620/month"], risks: ["Strangers' dishes", "Mood"], certainty: "certain" }),
       resolve: (tx) => {
         moveHome(tx, 620_00);
         adjustStat(tx, "wellbeing", -5);
@@ -876,7 +878,7 @@ const familyCall: EventDef = {
   weight: 1,
   cooldownDays: 150,
   expiresIn: 2,
-  when: (s) => s.save.day > 30,
+  when: (s) => s.save.day > 18,
   title: (s) => (s.character.background === "supported" ? "Dad is very clearly not asking" : "Your brother's school trip"),
   body: (s) =>
     s.character.background === "supported"
@@ -888,7 +890,7 @@ const familyCall: EventDef = {
       key: "send",
       label: "Send $150",
       unavailable: (s) => (canAfford({ state: s }, 150_00, false) ? null : "You don't have $150 in your account."),
-      preview: () => ({ costCents: 150_00, benefits: ["Help your family", "Wellbeing"], risks: [], certainty: "certain" }),
+      preview: () => ({ costCents: 150_00, benefits: ["Help your family", "Mood"], risks: [], certainty: "certain" }),
       resolve: (tx) => {
         spend(tx, 150_00, "family", "Sent money home", false);
         adjustStat(tx, "wellbeing", 6);
@@ -912,6 +914,7 @@ const familyCall: EventDef = {
 
 const laptop: EventDef = {
   key: "laptop_dies",
+  rarity: "rare",
   category: "finance",
   importance: "minor",
   trigger: "random",
@@ -962,8 +965,8 @@ const nightOut: EventDef = {
   category: "social",
   importance: "minor",
   trigger: "random",
-  weight: 1.4,
-  cooldownDays: 9,
+  weight: 1,
+  cooldownDays: 28,
   expiresIn: 1,
   when: (s) => [3, 4, 5].includes(weekday(s.save.day)) && s.save.hour <= 19 && friendsWhoAreStudents(s, 18).length > 0,
   build: (tx) => {
@@ -1011,6 +1014,7 @@ const nightOut: EventDef = {
 
 const hackathon: EventDef = {
   key: "hackathon",
+  rarity: "rare",
   category: "academic",
   importance: "minor",
   trigger: "random",
@@ -1265,7 +1269,7 @@ const clientPushback: EventDef = {
     {
       key: "rework",
       label: "Rework it overnight",
-      preview: () => ({ hours: 5, energy: 25, benefits: ["Deliverables"], risks: ["Stress", "A very late night"], certainty: "likely" }),
+      preview: () => ({ hours: 5, energy: 25, benefits: ["Deliverables"], risks: ["Worse mood", "A very late night"], certainty: "likely" }),
       resolve: (tx) => {
         spendHours(tx, 5);
         adjustStat(tx, "energy", -25);
@@ -1343,6 +1347,7 @@ const recruiter: EventDef = {
 
 const weekendTrip: EventDef = {
   key: "weekend_trip",
+  rarity: "rare",
   category: "social",
   importance: "minor",
   trigger: "random",
@@ -1379,6 +1384,7 @@ const weekendTrip: EventDef = {
 
 const lostWallet: EventDef = {
   key: "lost_wallet",
+  rarity: "rare",
   category: "life",
   importance: "minor",
   trigger: "random",
@@ -1467,13 +1473,14 @@ const pronoun = (n: Npc | undefined, forms: { they: string; she: string; he: str
 
 const wrongChat: EventDef = {
   key: "wrong_chat",
+  rarity: "rare",
   category: "social",
   importance: "minor",
   trigger: "random",
   weight: 0.6,
   cooldownDays: 160,
   expiresIn: 1,
-  when: (s) => s.save.day > 20 && friendsWhoAreStudents(s, 15).length >= 1,
+  when: (s) => s.save.day > 14 && friendsWhoAreStudents(s, 15).length >= 1,
   build: (tx) => ({ npcId: pick(tx.state, friendsWhoAreStudents(tx.state, 15)).id }),
   title: () => "You sent it to the wrong chat",
   body: (s, ev) => {
@@ -1531,13 +1538,14 @@ const wrongChat: EventDef = {
 
 const slideError: EventDef = {
   key: "slide_error",
+  rarity: "rare",
   category: "academic",
   importance: "minor",
   trigger: "random",
   weight: 0.5,
   once: true,
   expiresIn: 1,
-  when: (s) => isStudent(s) && s.save.day > 30 && activeEnrollments(s).length > 0 && weekday(s.save.day) <= 4,
+  when: (s) => isStudent(s) && s.save.day > 16 && activeEnrollments(s).length > 0 && weekday(s.save.day) <= 4,
   title: () => "Line four of the proof is wrong",
   body: () =>
     "Halfway through the lecture, Professor Brandt writes a proof across three boards. Line four doesn't follow from line three. You're almost sure. Two hundred people are copying it down.",
@@ -1588,13 +1596,14 @@ const slideError: EventDef = {
 
 const viralPost: EventDef = {
   key: "viral_post",
+  rarity: "legendary",
   category: "finance",
   importance: "minor",
   trigger: "random",
   weight: 0.35,
   once: true,
   expiresIn: 2,
-  when: (s) => isStudent(s) && s.save.day > 35,
+  when: (s) => isStudent(s) && s.save.day > 24,
   title: () => "The fish pie went viral",
   body: () =>
     "You posted a photo of tonight's dining hall fish pie with the caption \"the harbour wants it back\". It has four thousand likes. Tidewater Kombucha has messaged: $150 for one photo of you holding their drink.",
@@ -1636,13 +1645,14 @@ const viralPost: EventDef = {
 
 const gullChick: EventDef = {
   key: "gull_chick",
+  rarity: "rare",
   category: "social",
   importance: "minor",
   trigger: "random",
   weight: 0.6,
   once: true,
   expiresIn: 3,
-  when: (s) => isStudent(s) && s.save.day > 25 && met(s, "theo") && s.character.homeKey === "fenwick_hall",
+  when: (s) => isStudent(s) && s.save.day > 12 && met(s, "theo") && s.character.homeKey === "fenwick_hall",
   title: () => "The shoebox on Theo's desk is chirping",
   body: () =>
     "Theo found a gull chick by the ferry terminal. It's in a shoebox lined with one of your T-shirts. \"Just until it can fly,\" he says. Wexler Hall doesn't allow animals, and Nadia does room checks on Thursday.",
@@ -1695,6 +1705,7 @@ const gullChick: EventDef = {
 
 const leakedExam: EventDef = {
   key: "leaked_exam",
+  rarity: "rare",
   category: "academic",
   importance: "major",
   trigger: "random",
@@ -1761,6 +1772,7 @@ const leakedExam: EventDef = {
 
 const lastFerry: EventDef = {
   key: "last_ferry",
+  rarity: "rare",
   category: "career",
   importance: "minor",
   trigger: "random",
@@ -1850,6 +1862,7 @@ const fireAlarm: EventDef = {
 
 const essayPrize: EventDef = {
   key: "essay_prize",
+  rarity: "rare",
   category: "finance",
   importance: "minor",
   trigger: "random",
@@ -2044,6 +2057,9 @@ export const EVENTS: readonly EventDef[] = [
   essayPrize,
   brotherTold,
   jessReturns,
+  // Last, so condition events above keep their firing order.
+  ...DIRECTION_EVENTS,
+  ...WILD_EVENTS,
 ];
 
 export const EVENT_BY_KEY = Object.fromEntries(EVENTS.map((e) => [e.key, e])) as Record<string, EventDef>;

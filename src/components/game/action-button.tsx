@@ -23,6 +23,8 @@ interface Props {
   confirmTitle?: string;
   confirmBody?: string;
   className?: string;
+  /** show the "Big decision" tag; off where the card around it already says so */
+  tagLevel?: boolean;
   onDone?: (ok: boolean) => void;
 }
 
@@ -30,7 +32,7 @@ interface Props {
  * Every game action in the UI goes through this button: it shows the preview, asks for
  * confirmation on major and life decisions, and sends only intent to the server.
  */
-export function ActionButton({ action, label, description, preview, level = "activity", blocked, hint, variant = "row", quiet, confirmTitle, confirmBody, className, onDone }: Props) {
+export function ActionButton({ action, label, description, preview, level = "activity", blocked, hint, variant = "row", quiet, confirmTitle, confirmBody, className, tagLevel = true, onDone }: Props) {
   const { run, pending } = useAct();
   const [confirming, setConfirming] = useState(false);
   const needsConfirm = level === "major" || level === "life";
@@ -51,7 +53,7 @@ export function ActionButton({ action, label, description, preview, level = "act
           disabled={disabled}
           aria-busy={pending}
           className={cn(
-            "group flex w-full items-start gap-4 py-3.5 text-left transition-colors duration-(--dur-fast)",
+            "group flex min-h-12 w-full items-start gap-4 py-3 text-left transition-[background-color,transform] duration-(--dur-fast) active:scale-[0.98]",
             "disabled:cursor-not-allowed",
             !blocked && "hover:bg-surface active:bg-sunken",
             "-mx-3 px-3",
@@ -62,7 +64,7 @@ export function ActionButton({ action, label, description, preview, level = "act
             <div className="flex items-baseline gap-2">
               <span className={cn("text-[15px] font-medium", blocked ? "text-muted" : "text-ink")}>{label}</span>
               {hint && <span className="truncate text-[12.5px] text-faint">{hint}</span>}
-              {needsConfirm && !blocked && <span className="rounded-sm bg-caution-soft px-1.5 py-px text-[11px] font-medium text-caution">{level === "life" ? "Life decision" : "Big decision"}</span>}
+              {needsConfirm && tagLevel && !blocked && <span className="rounded-sm bg-caution-soft px-1.5 py-px text-[11px] font-medium text-caution">{level === "life" ? "Life decision" : "Big decision"}</span>}
             </div>
             {description && <p className="mt-0.5 text-[13.5px] leading-snug text-muted">{description}</p>}
             {preview && <PreviewMeta p={preview} className="mt-1.5" />}
@@ -90,7 +92,7 @@ export function ActionButton({ action, label, description, preview, level = "act
 
   const styles = {
     pill: "rounded-full bg-accent-soft px-3.5 py-1.5 text-[13.5px] font-semibold text-accent hover:brightness-95 active:scale-95",
-    primary: "btn-steel rounded-lg px-4 py-2.5 text-sm ",
+    primary: "btn-steel rounded-lg px-4 py-2.5 text-sm active:scale-[0.97]",
     ghost: "rounded-md px-3 py-2 text-sm font-medium text-accent hover:bg-accent-soft",
   }[variant];
 

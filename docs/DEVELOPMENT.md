@@ -76,4 +76,4 @@ LifeOS is free to start, with a one-time unlock. There are no subscriptions, no 
 - **The ask** appears at the end-of-year recap: on Today, which turns into a year-one recap when time stops, and under My Life's recaps. Guests save their progress first on `/unlock`, so a purchase always belongs to an account.
 - **Payments aren't connected.** In development the unlock button grants `full_game` directly (`source = 'dev_grant'`). In production it shows "Purchases open soon" and grants nothing. To connect Stripe, create a one-time Checkout Session in `unlockFullGame`. Then add a webhook route that verifies the signature and calls `grantEntitlement(userId, "full_game", "purchase", session.id)`; the unique `external_ref` makes webhook replays harmless.
 - **Price** is undecided: set `FULL_GAME_PRICE_LABEL` (e.g. `$9.99`) to show one on the button.
-- **Analytics** for the funnel: `free_year_completed`, `unlock_viewed`, `unlock_requested`, `full_game_unlocked`.
+- **Analytics** for the funnel: `free_tier_completed`, `unlock_viewed`, `unlock_requested`, `full_game_unlocked`.

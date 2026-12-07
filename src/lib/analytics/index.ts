@@ -14,7 +14,7 @@ export type AnalyticsEvent =
   | "first_career_transition"
   | "annual_recap_viewed"
   | "returned_to_save"
-  | "free_year_completed"
+  | "free_tier_completed"
   | "unlock_viewed"
   | "unlock_requested"
   | "full_game_unlocked";

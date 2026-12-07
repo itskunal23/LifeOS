@@ -24,8 +24,12 @@ export interface ChoiceDef {
   resolve: (tx: Tx, ev: GameEvent) => string;
 }
 
+export type EventRarity = "common" | "rare" | "legendary";
+
 export interface EventDef {
   key: string;
+  /** Random events only: how special it is to see this one. Collected in My Life. */
+  rarity?: EventRarity;
   category: EventCategory;
   importance: EventImportance;
   /**

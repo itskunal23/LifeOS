@@ -1,5 +1,5 @@
 import { EVENT_BY_KEY, EVENTS } from "@/content/events";
-import type { ChoicePreview, EventDef } from "./event-types";
+import type { ChoicePreview, EventDef, EventRarity } from "./event-types";
 import { roll } from "./rng";
 import { note, type Tx } from "./state";
 import type { GameEvent, GameState } from "./types";
@@ -51,7 +51,8 @@ export function triggerEvents(tx: Tx): GameEvent[] {
     }
   }
   const recentRandom = tx.state.events.some((e) => EVENT_BY_KEY[e.eventKey]?.trigger === "random" && tx.state.save.day - e.day < 2);
-  if (!recentRandom && roll(tx.state) < 0.24) {
+  // The first month is busier, so a new player meets the story within their first sessions.
+  if (!recentRandom && roll(tx.state) < (tx.state.save.day < 30 ? 0.35 : 0.24)) {
     const pool = EVENTS.filter((d) => d.trigger === "random" && canFire(tx.state, d));
     const total = pool.reduce((s, d) => s + (d.weight ?? 1), 0);
     if (total > 0) {
@@ -109,6 +110,7 @@ export interface EventView {
   body: string;
   category: string;
   importance: string;
+  rarity: EventRarity | null;
   npcKey: string | null;
   day: number;
   expiresDay: number | null;
@@ -125,6 +127,7 @@ export function eventView(state: GameState, ev: GameEvent): EventView | null {
     body: def.body(state, ev),
     category: def.category,
     importance: def.importance,
+    rarity: def.trigger === "random" ? (def.rarity ?? "common") : null,
     npcKey: def.npcKey?.(state, ev) ?? null,
     day: ev.day,
     expiresDay: ev.expiresDay,
@@ -135,4 +138,31 @@ export function eventView(state: GameState, ev: GameEvent): EventView | null {
       preview: c.preview(state, ev),
     })),
   };
+}
+
+export interface MomentsFound {
+  found: { key: string; title: string; rarity: EventRarity; day: number }[];
+  total: Record<EventRarity, number>;
+  count: Record<EventRarity, number>;
+}
+
+// Direction scenarios only happen on one path, so they'd make the set impossible to finish.
+const collectible = (d: EventDef | undefined) => d?.trigger === "random" && !d.key.startsWith("dir_");
+
+/** The collection: every distinct random moment this life has stumbled into, by rarity. */
+export function momentsFound(state: GameState): MomentsFound {
+  const total: Record<EventRarity, number> = { common: 0, rare: 0, legendary: 0 };
+  for (const d of EVENTS) if (collectible(d)) total[d.rarity ?? "common"] += 1;
+  const seen = new Map<string, GameEvent>();
+  for (const e of state.events) {
+    const def = EVENT_BY_KEY[e.eventKey];
+    if (collectible(def) && !seen.has(e.eventKey)) seen.set(e.eventKey, e);
+  }
+  const found = [...seen.values()].map((e) => {
+    const def = EVENT_BY_KEY[e.eventKey]!;
+    return { key: def.key, title: def.title(state, e), rarity: def.rarity ?? "common", day: e.day };
+  });
+  const count: Record<EventRarity, number> = { common: 0, rare: 0, legendary: 0 };
+  for (const f of found) count[f.rarity] += 1;
+  return { found, total, count };
 }

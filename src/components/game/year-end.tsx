@@ -1,73 +1,79 @@
 import Link from "next/link";
-import { money } from "./preview";
+import type { TermEndView } from "@/features/views";
 import { FULL_GAME } from "@/content/products";
 import { sheetHref } from "@/lib/sheets";
-
-export interface RecapSummary {
-  label: string;
-  netWorthChange: number | null;
-  friendsFrom: number | null;
-  friendsTo: number | null;
-  gpa: number | null;
-  skillGains: { name: string; delta: number }[];
-  highlights: string[];
-}
+import { money } from "./preview";
+import { ShareButton } from "./share-button";
 
 /**
- * The end of the free first year: the player's own year-one recap, then the offer to keep
- * going. Shown when the engine has stopped time at the start of year two.
+ * The end of the free first term, shown like the end of a run: the title you earned, the
+ * numbers, the open threads that make you want to know what happens next, and the offer.
  */
-export function YearEndPanel({ firstName, school, saveId, recap, guest }: { firstName: string; school: string; saveId: string; recap: RecapSummary | null; guest: boolean }) {
+export function TermEndPanel({ firstName, school, saveId, v, guest }: { firstName: string; school: string; saveId: string; v: TermEndView; guest: boolean }) {
   return (
-    <section aria-labelledby="year-end" className="rounded-xl border border-line-strong bg-surface p-6 md:p-8">
-      <p className="eyebrow">End of year one{recap ? `, ${recap.label}` : ""}</p>
-      <h2 id="year-end" className="mt-2 font-display text-[28px] font-semibold leading-tight tracking-tight md:text-[32px]">
-        {firstName}&apos;s first year at {school} is done.
-      </h2>
-
-      {recap && (
-        <>
-          <dl className="mt-6 grid grid-cols-2 gap-5 sm:grid-cols-4">
-            <div>
-              <dt className="text-[12px] text-muted">GPA</dt>
-              <dd className="font-display text-[22px] font-semibold">{recap.gpa === null ? "—" : recap.gpa.toFixed(2)}</dd>
-            </div>
-            <div>
-              <dt className="text-[12px] text-muted">Friends</dt>
-              <dd className="font-display text-[22px] font-semibold">{recap.friendsTo ?? "—"}</dd>
-            </div>
-            <div>
-              <dt className="text-[12px] text-muted">Net worth</dt>
-              <dd className="font-display text-[22px] font-semibold">{recap.netWorthChange === null ? "—" : money(recap.netWorthChange, { sign: true })}</dd>
-            </div>
-            <div>
-              <dt className="text-[12px] text-muted">Grew most in</dt>
-              <dd className="text-[14px]">{recap.skillGains[0] ? `${recap.skillGains[0].name} +${recap.skillGains[0].delta}` : "—"}</dd>
-            </div>
-          </dl>
-          {recap.highlights.length > 0 && (
-            <ul className="mt-5 space-y-1 border-t border-line pt-4 text-[14.5px] text-ink-soft">
-              {recap.highlights.slice(0, 5).map((h, i) => (
-                <li key={i}>{h}</li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-
-      <div className="mt-6 border-t border-line pt-6">
-        <p className="max-w-prose text-[15px] text-ink-soft">
-          Year two is where it opens up: internships, choosing a major for real, the people you met going their own ways, and eventually graduation and a first job. {FULL_GAME.tagline}
+    <section aria-labelledby="term-end" className="space-y-5">
+      <div className="rarity-legendary rounded-2xl bg-surface p-5 text-center">
+        <p className="text-[12px] font-semibold uppercase tracking-wide text-muted">
+          {firstName}&apos;s first term at {school}
         </p>
-        <div className="mt-5 flex flex-wrap items-center gap-4">
-          <Link href={`/unlock?from=/play/${saveId}`} className="btn-steel rounded-lg px-5 py-3 text-[15px]">
-            {guest ? "Save your progress and keep going" : "Keep living this life"}
+        <h2 id="term-end" className="mt-2 text-[30px] font-bold leading-tight tracking-tight">
+          {v.title.name}
+        </h2>
+        <p className="mt-1 text-[15px] text-ink-soft">{v.title.line}</p>
+        <dl className="mt-5 grid grid-cols-3 gap-3 text-center">
+          <div>
+            <dt className="text-[11.5px] text-muted">GPA</dt>
+            <dd className="text-[20px] font-semibold tabular-nums">{v.gpa === null ? "—" : v.gpa.toFixed(2)}</dd>
+          </div>
+          <div>
+            <dt className="text-[11.5px] text-muted">Real friends</dt>
+            <dd className="text-[20px] font-semibold tabular-nums">{v.friends}</dd>
+          </div>
+          <div>
+            <dt className="text-[11.5px] text-muted">Cash</dt>
+            <dd className="text-[20px] font-semibold tabular-nums">{money(v.cashCents)}</dd>
+          </div>
+        </dl>
+        <p className="mt-4 text-[13.5px] text-muted">
+          {v.moments.found} moments found
+          {v.moments.legendary > 0 && <span className="rarity-badge-legendary ml-2 rounded-full px-2 py-0.5 font-semibold">★ {v.moments.legendary} legendary</span>}
+          {v.moments.rare > 0 && <span className="rarity-badge-rare ml-2 rounded-full px-2 py-0.5 font-semibold">✦ {v.moments.rare} rare</span>}
+        </p>
+        {v.highlights.length > 0 && (
+          <ul className="mt-4 space-y-1 border-t border-line pt-3 text-[14px] text-ink-soft">
+            {v.highlights.map((h) => (
+              <li key={h}>{h}</li>
+            ))}
+          </ul>
+        )}
+        <div className="mt-4">
+          <ShareButton text={v.shareText} />
+        </div>
+      </div>
+
+      <div className="rounded-2xl bg-surface p-5">
+        <p className="text-[12px] font-semibold uppercase tracking-wide text-muted">To be continued</p>
+        <ul className="mt-2 space-y-2 text-[15px] leading-snug">
+          {v.cliffhangers.map((c) => (
+            <li key={c} className="flex gap-2">
+              <span aria-hidden className="text-caution">●</span>
+              {c}
+            </li>
+          ))}
+        </ul>
+        <p className="mt-4 text-[14px] text-ink-soft">Spring term, internships, graduation and life after, and every legendary moment still out there. {FULL_GAME.tagline}</p>
+        <div className="mt-5 flex flex-col gap-3">
+          <Link href={`/unlock?from=/play/${saveId}`} className="btn-steel flex min-h-12 items-center justify-center rounded-full px-5 text-[16px]">
+            {guest ? "Save your progress and keep going" : "Find out what happens next"}
           </Link>
-          <Link href={sheetHref(saveId, "life")} className="text-[14px] text-muted hover:text-ink">
+          <Link href="/play/new" className="flex min-h-11 items-center justify-center rounded-full text-[15px] font-medium text-accent active:bg-accent-soft">
+            Start a new life: different choices, different luck
+          </Link>
+          <Link href={sheetHref(saveId, "life")} className="text-center text-[14px] text-muted hover:text-ink">
             Read your story so far
           </Link>
         </div>
-        <p className="mt-3 text-[12.5px] text-faint">A one-time unlock. Your first year stays saved either way.</p>
+        <p className="mt-3 text-center text-[12.5px] text-faint">A one-time unlock. This life stays saved either way.</p>
       </div>
     </section>
   );

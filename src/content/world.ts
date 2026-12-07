@@ -179,6 +179,20 @@ export interface OrganizationDef {
 
 export const ORGANIZATIONS: readonly OrganizationDef[] = [
   {
+    key: "brookside",
+    name: "Brookside School",
+    industry: "Education",
+    description: "A big, loud secondary school on the east side. Always short of tutors, never short of opinions.",
+    locationKey: "brookside_school",
+  },
+  {
+    key: "marlow_finch",
+    name: "Marlow & Finch",
+    industry: "Law",
+    description: "A small, sharp law firm in Old Town that runs a free legal clinic two evenings a week.",
+    locationKey: "old_town",
+  },
+  {
     key: "lumen",
     name: "Lumen Systems",
     industry: "Software",
@@ -207,6 +221,13 @@ export const ORGANIZATIONS: readonly OrganizationDef[] = [
     locationKey: "harrow_vale_office",
   },
   {
+    key: "tidewater",
+    name: "Tidewater Studio",
+    industry: "Design",
+    description: "A twelve-person design studio in an old net loft on the harbour. Posters, brands, books, and a dog called Kerning.",
+    locationKey: "old_town",
+  },
+  {
     key: "grindstone",
     name: "The Grindstone",
     industry: "Hospitality",
@@ -219,6 +240,20 @@ export const ORGANIZATIONS: readonly OrganizationDef[] = [
     industry: "Education",
     description: "Your university. Employs research assistants from among its students.",
     locationKey: "penhallow_library",
+  },
+  {
+    key: "brookside",
+    name: "Brookside School",
+    industry: "Education",
+    description: "A big, loud secondary school on the east side. Always short of tutors, never short of opinions.",
+    locationKey: "brookside_school",
+  },
+  {
+    key: "marlow_finch",
+    name: "Marlow & Finch",
+    industry: "Law",
+    description: "A small, sharp law firm in Old Town that runs a free legal clinic two evenings a week.",
+    locationKey: "old_town",
   },
   {
     key: "st_aurelia",

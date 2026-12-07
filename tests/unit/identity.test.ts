@@ -130,7 +130,7 @@ describe("identity in the game", () => {
     expect(c).toEqual(a);
   });
 
-  it("can be edited later without time passing, even after the free year", () => {
+  it("can be edited later without time passing, even after the free term", () => {
     const { state, ctx } = newLife();
     const late = { ...state, save: { ...state.save, day: 400 } };
     const out = performAction(late, { type: "identity", identity: indianInMumbai }, { ...ctx, access: { fullGame: false } });

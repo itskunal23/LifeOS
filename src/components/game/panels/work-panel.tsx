@@ -1,7 +1,7 @@
 import { Check, Minus } from "lucide-react";
 import { ActionButton } from "@/components/game/action-button";
-import { MajorPicker, RegistrationForm, WorkPanel } from "@/components/game/career-forms";
-import { Empty, Meter, SectionTitle } from "@/components/ui/meter";
+import { DirectionPicker, MajorPicker, Registration, WorkPanel } from "@/components/game/career-forms";
+import { Meter, SectionTitle } from "@/components/ui/meter";
 import { careerView } from "@/features/views";
 import { cn } from "@/lib/utils";
 import { getGame } from "@/server/game-service";
@@ -16,7 +16,8 @@ export async function WorkSchoolPanel({ saveId }: { saveId: string }) {
   const edu = v.education;
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-8">
+      <DirectionPicker current={v.direction} note={v.direction?.note ?? null} options={v.directions} />
 
       {v.jobs.length > 0 && (
         <section id="work" aria-labelledby="work-h" className="scroll-mt-24 space-y-10">
@@ -37,12 +38,7 @@ export async function WorkSchoolPanel({ saveId }: { saveId: string }) {
 
               {j.status === "active" && (
                 <>
-                  <div className="grid gap-4 @md:grid-cols-3">
-                    <Meter label="Performance" value={j.performance} />
-                    {j.metrics.slice(0, 2).map((m) => (
-                      <Meter key={m.key} label={m.label} value={m.value} />
-                    ))}
-                  </div>
+                  <Meter label="Performance" value={j.performance} />
                   {j.sprint && (
                     <div className="rounded-md border border-line bg-surface p-4">
                       <p className="eyebrow">Current sprint</p>
@@ -58,11 +54,15 @@ export async function WorkSchoolPanel({ saveId }: { saveId: string }) {
                     <div className="rounded-md border border-line bg-surface p-4">
                       <p className="eyebrow">Engagement, {j.engagement.client}</p>
                       <p className="mt-1 text-[13px] text-muted">{j.engagement.daysLeft} days to the final presentation. Clients judge you on your weakest area.</p>
-                      <div className="mt-3 grid grid-cols-3 gap-4">
-                        <Meter label="Rigor" value={j.engagement.rigor} />
-                        <Meter label="Deliverables" value={j.engagement.output} />
-                        <Meter label="Client trust" value={j.engagement.client_} />
-                      </div>
+                      {/* Only the weakest area decides the outcome, so that's the one meter worth showing. */}
+                      {(() => {
+                        const weakest = [
+                          { label: "Rigor", value: j.engagement.rigor },
+                          { label: "Deliverables", value: j.engagement.output },
+                          { label: "Client trust", value: j.engagement.client_ },
+                        ].sort((a, b) => a.value - b.value)[0]!;
+                        return <Meter label={`Weakest: ${weakest.label}`} value={weakest.value} className="mt-3" />;
+                      })()}
                     </div>
                   )}
                   <div>
@@ -108,211 +108,200 @@ export async function WorkSchoolPanel({ saveId }: { saveId: string }) {
       )}
 
       {edu && (
-        <section id="education" aria-labelledby="edu-h" className="scroll-mt-24 space-y-8">
-          <SectionTitle id="edu-h" aside={<span className="font-mono text-[12px] text-muted">{edu.termLabel}</span>}>
+        <section id="education" aria-labelledby="edu-h" className="scroll-mt-24 space-y-4">
+          <SectionTitle id="edu-h" aside={<span className="text-[12.5px] text-muted">{edu.termLabel}</span>}>
             {edu.institution}
           </SectionTitle>
-          <dl className="grid grid-cols-2 gap-6 @md:grid-cols-4">
+          <dl className="grid grid-cols-4 gap-2 rounded-2xl bg-surface px-3 py-3 text-center">
             {[
               ["Major", edu.major ?? "Undeclared"],
-              ["GPA", edu.gpa === null ? "-" : edu.gpa.toFixed(2)],
-              ["Credits", `${edu.credits} / ${edu.creditsNeeded}`],
-              ["Status", edu.status === "graduated" ? `Graduated${edu.honors ? `, ${edu.honors}` : ""}` : `${edu.termsCompleted} terms done`],
+              ["GPA", edu.gpa === null ? "–" : edu.gpa.toFixed(2)],
+              ["Credits", `${edu.credits}/${edu.creditsNeeded}`],
+              ["Terms", edu.status === "graduated" ? "Done" : String(edu.termsCompleted)],
             ].map(([k, val]) => (
-              <div key={k}>
-                <dt className="eyebrow">{k}</dt>
-                <dd className="mt-1 font-serif text-[22px] leading-tight">{val}</dd>
+              <div key={k} className="min-w-0">
+                <dt className="text-[11.5px] text-muted">{k}</dt>
+                <dd className="mt-0.5 truncate text-[15px] font-semibold">{val}</dd>
               </div>
             ))}
           </dl>
 
+          {edu.registration && <Registration options={edu.registration.options} current={edu.registration.current} recommended={edu.registration.recommended} termLabel={`term ${edu.registration.termIndex + 1}`} />}
+
           {edu.enrollments.length > 0 && (
             <div>
-              <p className="eyebrow mb-1">This term</p>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px] text-left text-[13.5px]">
-                  <thead className="text-[11.5px] text-muted">
-                    <tr className="border-b border-line">
-                      <th className="py-2 font-normal">Course</th>
-                      <th className="py-2 font-normal">Schedule</th>
-                      <th className="py-2 text-right font-normal">Understanding</th>
-                      <th className="py-2 text-right font-normal">Attendance</th>
-                      <th className="py-2 text-right font-normal">Coursework</th>
-                      <th className="py-2 text-right font-normal">Grade</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {edu.enrollments.map((e) => (
-                      <tr key={e.id}>
-                        <td className="py-2.5">
-                          <span className="font-mono text-[12px] text-muted">{e.code}</span> {e.title}
-                        </td>
-                        <td className="py-2.5 font-mono text-[12px] text-muted">{e.schedule}</td>
-                        <td className="py-2.5 text-right font-mono">{e.mastery}</td>
-                        <td className="py-2.5 text-right font-mono">{e.attendance === null ? "-" : `${e.attendance}%`}</td>
-                        <td className="py-2.5 text-right font-mono">
-                          {e.coursework}%{e.avgMark !== null && <span className="text-faint">, avg {e.avgMark}</span>}
-                        </td>
-                        <td className="py-2.5 text-right font-mono font-medium">{e.letter ?? "-"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <p className="mt-2 text-[12.5px] text-faint">Exams test understanding. Coursework is due every other Friday; study at the library to keep up.</p>
+              <p className="eyebrow mb-1 px-1">This term</p>
+              <ul className="divide-y divide-line rounded-2xl bg-surface px-4">
+                {edu.enrollments.map((e) => (
+                  <li key={e.id} className="flex items-center gap-3 py-2.5">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[14.5px] font-medium">
+                        <span className="text-[12px] font-normal text-muted">{e.code}</span> {e.title}
+                      </span>
+                      <span className="block text-[12.5px] text-muted">
+                        {e.schedule} · coursework {e.coursework}%{e.attendance !== null && ` · attended ${e.attendance}%`}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="block text-[15px] font-semibold tabular-nums">{e.letter ?? e.mastery}</span>
+                      <span className="block text-[11px] text-muted">{e.letter ? "grade" : "understanding"}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1.5 px-1 text-[12.5px] text-muted">Exams test understanding. Coursework is due every other Friday.</p>
             </div>
           )}
 
-          {edu.graduation && (
-            <p className={cn("text-[13.5px]", edu.graduation.eligible ? "text-positive" : "text-muted")}>
+          {edu.graduation && edu.termsCompleted >= 4 && (
+            <p className={cn("px-1 text-[13.5px]", edu.graduation.eligible ? "text-positive" : "text-muted")}>
               {edu.graduation.eligible ? "You meet every requirement to graduate." : `To graduate: ${edu.graduation.missing.join("; ")}.`}
             </p>
           )}
 
-          {edu.registration && (
-            <div className="rounded-lg border border-line bg-surface p-5">
-              <p className="eyebrow mb-2">Course registration</p>
-              <RegistrationForm options={edu.registration.options} current={edu.registration.current} termLabel={`term ${edu.registration.termIndex + 1}`} />
+          {(edu.canChangeMajor || edu.transcript.length > 0) && (
+            <div className="divide-y divide-line rounded-2xl bg-surface px-4">
+              {edu.canChangeMajor && (
+                <details className="group py-1">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-[15px] font-medium [&::-webkit-details-marker]:hidden">
+                    {edu.majorKey ? "Change major" : "Declare a major"}
+                    <span className="text-muted transition-transform group-open:rotate-90">›</span>
+                  </summary>
+                  <div className="pb-3">
+                    <MajorPicker majors={edu.majors} current={edu.majorKey} />
+                  </div>
+                </details>
+              )}
+              {edu.transcript.length > 0 && (
+                <details className="group py-1">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-[15px] font-medium [&::-webkit-details-marker]:hidden">
+                    Transcript ({edu.transcript.length} courses)
+                    <span className="text-muted transition-transform group-open:rotate-90">›</span>
+                  </summary>
+                  <ul className="pb-3">
+                    {edu.transcript.map((t) => (
+                      <li key={t.id} className="flex justify-between border-b border-line py-1.5 text-[13px] last:border-0">
+                        <span className="min-w-0 truncate">
+                          <span className="text-[11.5px] text-faint">T{t.termIndex + 1}</span> {t.code} {t.title}
+                        </span>
+                        <span className="font-semibold">{t.letter}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </div>
-          )}
-
-          {edu.canChangeMajor && (
-            <div className="max-w-md">
-              <MajorPicker majors={edu.majors} current={edu.majorKey} />
-            </div>
-          )}
-
-          {edu.transcript.length > 0 && (
-            <details className="group">
-              <summary className="cursor-pointer text-[13.5px] text-muted hover:text-ink">Transcript ({edu.transcript.length} courses)</summary>
-              <ul className="mt-2 grid gap-x-8 @md:grid-cols-2">
-                {edu.transcript.map((t) => (
-                  <li key={t.id} className="flex justify-between border-b border-line py-1.5 text-[13px]">
-                    <span>
-                      <span className="font-mono text-[11.5px] text-faint">T{t.termIndex + 1}</span> {t.code} {t.title}
-                    </span>
-                    <span className="font-mono">{t.letter}</span>
-                  </li>
-                ))}
-              </ul>
-            </details>
           )}
         </section>
       )}
 
       <section id="opportunities" aria-labelledby="opp-h" className="scroll-mt-24">
         <SectionTitle id="opp-h">Opportunities</SectionTitle>
-        <ul className="divide-y divide-line">
-          {v.opportunities.map((o) => (
-            <li key={o.key} className="py-5">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="min-w-0 flex-1">
-                  <p className="text-[12px] text-muted">
-                    {KIND[o.kind]}, {o.track}
-                  </p>
-                  <h3 className="mt-0.5 text-[17px] font-medium">
-                    {o.title} <span className="font-normal text-muted">at {o.org}</span>
-                  </h3>
-                  <p className="mt-1 max-w-prose text-[13.5px] text-muted">{o.description}</p>
-                  <p className="mt-1 font-mono text-[12px] text-ink-soft">{o.pay}</p>
-                  {o.checks.length > 0 && (
-                    <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-                      {o.checks.map((c) => (
-                        <li key={c.label} className={cn("flex items-center gap-1 text-[12.5px]", c.met ? "text-positive" : "text-muted")}>
-                          {c.met ? <Check aria-hidden className="size-3" /> : <Minus aria-hidden className="size-3" />}
-                          {c.label}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-                <div className="flex shrink-0 flex-col items-end gap-1">
-                  {o.holding ? (
-                    <span className="text-[13px] text-accent">Your role</span>
-                  ) : o.application && ["submitted", "interviewing", "offered"].includes(o.application.status) ? (
-                    <span className="text-[13px] text-accent">{APP_STATUS[o.application.status]}</span>
-                  ) : (
-                    <ActionButton action={{ type: "apply", positionKey: o.key }} label="Apply" variant="pill" blocked={o.blocked} />
-                  )}
-                  {o.blocked && !o.holding && !(o.application && ["submitted", "interviewing", "offered"].includes(o.application.status)) && <span className="max-w-[220px] text-right text-[12px] text-caution">{o.blocked}</span>}
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section id="applications" aria-labelledby="apps-h" className="scroll-mt-24">
-        <SectionTitle id="apps-h">Applications</SectionTitle>
-        {v.applications.length === 0 ? (
-          <Empty>You haven&apos;t applied anywhere yet. Strong applications come from skills, grades, experience and people who&apos;ll vouch for you.</Empty>
-        ) : (
-          <ul className="divide-y divide-line">
-            {v.applications.map((a) => (
-              <li key={a.id} className="flex flex-wrap items-baseline justify-between gap-3 py-2.5 text-[14px]">
-                <span>
-                  {a.title} <span className="text-muted">· {a.org}</span>
-                  {a.note && <span className="block text-[12.5px] text-muted">{a.note}</span>}
-                </span>
-                <span className="font-mono text-[12px] text-muted">
-                  {APP_STATUS[a.status] ?? a.status}, {a.applied}
-                </span>
-              </li>
-            ))}
-          </ul>
+        <ul className="space-y-2">{v.opportunities.slice(0, 3).map((o) => <Opportunity key={o.key} o={o} />)}</ul>
+        {v.opportunities.length > 3 && (
+          <details className="group mt-2">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center px-1 text-[14.5px] font-medium text-accent [&::-webkit-details-marker]:hidden">
+              <span className="group-open:hidden">{v.opportunities.length - 3} more openings</span>
+              <span className="hidden group-open:inline">Fewer openings</span>
+            </summary>
+            <ul className="space-y-2">{v.opportunities.slice(3).map((o) => <Opportunity key={o.key} o={o} />)}</ul>
+          </details>
         )}
       </section>
 
-      {v.history.length > 0 && (
-        <section aria-labelledby="hist-h">
-          <SectionTitle id="hist-h">Past roles</SectionTitle>
-          <ul className="divide-y divide-line">
-            {v.history.map((h) => (
-              <li key={h.id} className="flex flex-wrap justify-between gap-3 py-2.5 text-[14px]">
-                <span>
-                  {h.title} <span className="text-muted">· {h.org}</span>
+      {v.applications.length > 0 && (
+        <section id="applications" aria-labelledby="apps-h" className="scroll-mt-24">
+          <SectionTitle id="apps-h">Applications</SectionTitle>
+          <ul className="divide-y divide-line rounded-2xl bg-surface px-4">
+            {v.applications.map((a) => (
+              <li key={a.id} className="py-2.5 text-[14px]">
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 truncate font-medium">
+                    {a.title} <span className="font-normal text-muted">· {a.org}</span>
+                  </span>
+                  <span className="shrink-0 text-[12.5px] text-muted">{APP_STATUS[a.status] ?? a.status}</span>
                 </span>
-                <span className="font-mono text-[12px] text-muted">{h.range}</span>
+                {a.note && <span className="block text-[12.5px] text-muted">{a.note}</span>}
               </li>
             ))}
           </ul>
         </section>
       )}
 
-      <section aria-labelledby="clubs-h">
-        <SectionTitle id="clubs-h" aside={<span className="font-mono text-[12px] text-muted">{v.clubs.active.length} / {v.clubs.max}</span>}>
-          Clubs
-        </SectionTitle>
-        {v.clubs.active.length === 0 ? (
-          <Empty>You&apos;re not in any clubs. Find them around campus in Explore.</Empty>
-        ) : (
-          <ul className="grid gap-4 @md:grid-cols-3">
-            {v.clubs.active.map((c) => (
-              <li key={c.key}>
-                <p className="text-[14.5px] font-medium">
-                  {c.name}
-                  {c.officer && <span className="ml-1.5 text-[11.5px] text-accent">Officer</span>}
-                </p>
-                <Meter label="Standing" value={c.standing} className="mt-1" />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section aria-labelledby="paths-h">
-        <SectionTitle id="paths-h">Other paths</SectionTitle>
-        <p className="mb-3 text-[13.5px] text-muted">Tech and business careers are fully playable. These paths are being built and aren&apos;t available yet.</p>
-        <ul className="grid gap-x-8 gap-y-3 @md:grid-cols-2">
-          {v.families
-            .filter((f) => !f.available)
-            .map((f) => (
-              <li key={f.key} className="text-[14px] text-muted">
-                <span className="text-ink-soft">{f.name}</span>: {f.note}
-              </li>
-            ))}
-        </ul>
-      </section>
+      {(v.history.length > 0 || v.clubs.active.length > 0) && (
+        <details className="group rounded-2xl bg-surface px-4">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-[15px] font-medium [&::-webkit-details-marker]:hidden">
+            Clubs and past roles
+            <span className="text-muted transition-transform group-open:rotate-90">›</span>
+          </summary>
+          <div className="space-y-4 pb-4">
+            {v.clubs.active.length > 0 && (
+              <ul className="space-y-3">
+                {v.clubs.active.map((c) => (
+                  <li key={c.key}>
+                    <p className="text-[14.5px] font-medium">
+                      {c.name}
+                      {c.officer && <span className="ml-1.5 text-[11.5px] text-accent">Officer</span>}
+                    </p>
+                    <Meter label="Standing" value={c.standing} className="mt-1" />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {v.history.length > 0 && (
+              <ul className="divide-y divide-line">
+                {v.history.map((h) => (
+                  <li key={h.id} className="flex flex-wrap justify-between gap-3 py-2 text-[14px]">
+                    <span>
+                      {h.title} <span className="text-muted">· {h.org}</span>
+                    </span>
+                    <span className="text-[12px] text-muted">{h.range}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </details>
+      )}
     </div>
+  );
+}
+
+type OpportunityView = ReturnType<typeof careerView>["opportunities"][number];
+
+function Opportunity({ o }: { o: OpportunityView }) {
+  const live = o.application && ["submitted", "interviewing", "offered"].includes(o.application.status);
+  return (
+    <li className="rounded-2xl bg-surface p-4">
+      <p className="text-[12px] text-muted">
+        {KIND[o.kind]}, {o.track} · {o.pay}
+      </p>
+      <h3 className="mt-0.5 text-[16px] font-semibold leading-snug">
+        {o.title} <span className="font-normal text-muted">at {o.org}</span>
+      </h3>
+      <p className="mt-1 text-[13.5px] leading-snug text-muted">{o.description}</p>
+      {o.checks.length > 0 && (
+        <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+          {o.checks.map((c) => (
+            <li key={c.label} className={cn("flex items-center gap-1 text-[12.5px]", c.met ? "text-positive" : "text-muted")}>
+              {c.met ? <Check aria-hidden className="size-3" /> : <Minus aria-hidden className="size-3" />}
+              {c.label}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-3 flex items-center gap-3">
+        {o.holding ? (
+          <span className="text-[13.5px] font-medium text-accent">Your role</span>
+        ) : live ? (
+          <span className="text-[13.5px] font-medium text-accent">{APP_STATUS[o.application!.status]}</span>
+        ) : (
+          <>
+            <ActionButton action={{ type: "apply", positionKey: o.key }} label="Apply" variant="pill" className="min-h-11 px-5" blocked={o.blocked} />
+            {o.blocked && <span className="min-w-0 text-[12.5px] leading-snug text-caution">{o.blocked}</span>}
+          </>
+        )}
+      </div>
+    </li>
   );
 }

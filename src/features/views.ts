@@ -2,8 +2,10 @@
 // Server components call these; client components only render them.
 import { ACHIEVEMENT_BY_KEY, GOAL_BY_KEY, GOALS, MAX_ACTIVE_GOALS } from "@/content/achievements";
 import { COURSE_BY_KEY, GRADUATION_CREDITS, MAJORS, MAJOR_BY_KEY } from "@/content/academics";
-import { CAREER_FAMILIES, POSITIONS, TRACK_BY_KEY } from "@/content/careers";
+import { POSITIONS, TRACK_BY_KEY } from "@/content/careers";
 import { CLUBS, CLUB_BY_KEY, MAX_ACTIVE_CLUBS } from "@/content/clubs";
+import { DIRECTIONS, DIRECTION_BY_KEY } from "@/content/directions";
+import { FORTUNE_BY_KEY } from "@/content/fortunes";
 import { NPC_BY_KEY } from "@/content/npcs";
 import { BACKGROUND_BY_KEY, INTEREST_BY_KEY, SKILLS, TRAITS } from "@/content/skills";
 import { CITY, LOCATION_BY_KEY, ORG_BY_KEY, travelCostCents, travelHours } from "@/content/world";
@@ -12,8 +14,8 @@ import { activitiesAt, type ActivityInstance } from "@/game-engine/activities";
 import { applicationBlocked, engagementClient, isWorkday, positionView, promotionOutlook, workedToday } from "@/game-engine/careers";
 import { ROUTINES } from "@/game-engine/clock";
 import { activeClubs, isOfficer, joinBlocked, membership } from "@/game-engine/clubs";
-import { courseOptions, graduationStatus, lecturesToday, registrationTerm, studentYear } from "@/game-engine/education";
-import { eventView, pendingEvents, type EventView } from "@/game-engine/events";
+import { courseOptions, graduationStatus, lecturesToday, recommendedCourses, registrationTerm, studentYear } from "@/game-engine/education";
+import { eventView, momentsFound, pendingEvents, type EventView } from "@/game-engine/events";
 import { interactionOptions, messageOptions, type InteractionOption } from "@/game-engine/interactions";
 import { npcLocation } from "@/game-engine/npcs";
 import { STATUS_LABEL } from "@/game-engine/relationships";
@@ -314,6 +316,38 @@ export function suggestions(s: GameState): SuggestedAction[] {
   return [...local, ...away].slice(0, 5);
 }
 
+/** "Good morning" etc., by the game's own clock. */
+export function greeting(hour: number): string {
+  return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+}
+
+/** One or two sentences on where your life is right now: the first thing Today says. */
+export function situation(s: GameState): string {
+  const t = termAt(s.save.day);
+  const edu = currentEducation(s);
+  const uni = universityOf(s).shortName;
+  const friends = s.relationships.filter((r) => r.metDay != null && r.closeness >= 20).length;
+  const here = peopleHere(s).filter((p) => p.met);
+  const job = primaryCareer(s);
+  const parts: string[] = [];
+  if (s.save.day === 0) {
+    parts.push(`It's your first day at ${uni}, and nobody here knows you yet.`);
+    const twist = FORTUNE_BY_KEY[String(s.character.flags.fortune ?? "")];
+    if (twist && twist.key !== "ordinary") parts.push(`Twist: ${twist.title.toLowerCase()}.`);
+  }
+  else if (edu && edu.termsCompleted === 0 && t.week !== null && t.week < 2) parts.push(`Your first ${t.week === 0 ? "week" : "fortnight"} at ${uni} is underway.`);
+  else if (t.phase === "finals") parts.push("It's finals week. Everything you've studied is about to count.");
+  else if (job?.kind === "full_time") parts.push(`Another ${weekdayName(s.save.day)} as ${job.title} at ${ORG_BY_KEY[job.orgKey]?.name}.`);
+  else if (t.phase === "break") parts.push(`It's ${t.label.toLowerCase()}. No lectures, so the day is yours.`);
+  else parts.push(`${t.label} at ${uni}.`);
+  if (edu && friends === 0 && s.save.day > 0 && s.save.day < 45) parts.push("You haven't made any real friends yet.");
+  else if (here.length === 1) parts.push(`${here[0]!.name} is here.`);
+  else if (here.length > 1) parts.push(`${here.length} people you know are here.`);
+  if (s.character.energy < 25) parts.push("You're running on empty.");
+  else if (s.character.stress >= 70) parts.push("The stress is starting to show.");
+  return parts.join(" ");
+}
+
 export interface TodayView {
   header: HeaderView;
   objective: Objective;
@@ -556,6 +590,15 @@ export function careerView(s: GameState) {
     };
   });
 
+  // Openings in your direction first, then anything you can apply for; the rest wait behind "More".
+  const dir = DIRECTION_BY_KEY[String(s.character.flags.careerDirection ?? "")] ?? null;
+  const live = (o: (typeof opportunities)[number]) => o.holding || (!!o.application && ["submitted", "interviewing", "offered"].includes(o.application.status));
+  const rank = (o: (typeof opportunities)[number]) => {
+    const p = POSITIONS.find((x) => x.key === o.key)!;
+    return (live(o) ? 0 : 10) + (dir?.tracks.includes(p.trackKey) ? 0 : 4) + (o.blocked ? 2 : 0) + (p.kind === "part_time" ? 1 : 0);
+  };
+  const ranked = opportunities.slice().sort((a, b) => rank(a) - rank(b));
+
   const history = s.careers
     .filter((c) => c.status !== "active" && c.status !== "pending")
     .map((c) => ({ id: c.id, title: c.title, org: ORG_BY_KEY[c.orgKey]?.name ?? "", range: `${formatDate(c.startDay, { year: true })} – ${c.endDay !== null ? formatDate(c.endDay, { year: true }) : ""}`, status: c.status }));
@@ -584,6 +627,7 @@ export function careerView(s: GameState) {
               ? {
                   termIndex: reg,
                   current: s.enrollments.filter((e) => e.termIndex === reg && e.status === "active").map((e) => e.courseKey),
+                  recommended: recommendedCourses(s),
                   options: courseOptions(s).map((o) => ({
                     key: o.course.key,
                     code: o.course.code,
@@ -604,7 +648,9 @@ export function careerView(s: GameState) {
         }
       : null,
     jobs,
-    opportunities,
+    direction: dir ? { key: dir.key, name: dir.name, note: dir.note ?? null } : null,
+    directions: DIRECTIONS.map((d) => ({ key: d.key, name: d.name, blurb: d.blurb })),
+    opportunities: ranked,
     applications: s.applications
       .slice()
       .reverse()
@@ -613,7 +659,6 @@ export function careerView(s: GameState) {
         return { id: a.id, title: p?.title ?? a.positionKey, org: ORG_BY_KEY[p?.orgKey ?? ""]?.name ?? "", status: a.status, applied: formatDate(a.appliedDay), note: a.note?.startsWith("interviewed:") ? "Interviewed, waiting to hear back." : a.note };
       }),
     history,
-    families: CAREER_FAMILIES,
     clubs: { active: activeClubs(s).map((m) => ({ key: m.clubKey, name: CLUB_BY_KEY[m.clubKey]?.name ?? m.clubKey, standing: Math.round(m.standing), officer: isOfficer(s, m.clubKey) })), max: MAX_ACTIVE_CLUBS },
   };
 }
@@ -841,4 +886,80 @@ function changeLabel(c: FeedInput["changes"][number]): string {
   if (c.delta === undefined || c.delta === 0) return c.label;
   if (c.kind === "money") return `${c.label} ${c.delta > 0 ? "+" : "−"}${fmt(Math.abs(c.delta))}`;
   return `${c.label} ${signed(c.delta)}`;
+}
+
+// ── End of the free term ─────────────────────────────────────────────────────
+
+export interface TermEndView {
+  title: { name: string; line: string };
+  gpa: number | null;
+  friends: number;
+  cashCents: number;
+  topSkill: { name: string; level: number } | null;
+  moments: { found: number; rare: number; legendary: number };
+  highlights: string[];
+  cliffhangers: string[];
+  shareText: string;
+}
+
+/**
+ * A title for the life so far, like a trophy at the end of a run. Checked in order, so the
+ * rarest kind of term wins.
+ */
+export function lifeTitle(s: GameState): { name: string; line: string } {
+  const m = momentsFound(s);
+  const g = gpa(currentEducation(s) ?? s.education[0]);
+  const friends = s.relationships.filter((r) => r.metDay != null && r.closeness >= 35).length;
+  const money = cash(s);
+  const f = s.character.flags;
+  if (m.count.legendary >= 2) return { name: "The Chosen One", line: "Two legendary moments in one term. The universe has a favourite." };
+  if (money >= 3_000_00) return { name: "The High Roller", line: "Somehow richer than when you arrived. Nobody knows how." };
+  if (f.internetFamous || f.scouted) return { name: "The Rising Star", line: "Larkhaven knows your face now." };
+  if (m.count.legendary === 1) return { name: "The Lucky One", line: "Something legendary happened to you. Most people never get one." };
+  if (g !== null && g >= 3.8 && friends >= 2) return { name: "The Golden Student", line: "Top grades and real friends. Annoyingly well balanced." };
+  if (g !== null && g >= 3.7) return { name: "The Scholar", line: "The library staff know your name." };
+  if (friends >= 4) return { name: "The Social Butterfly", line: "Everyone on the floor has your number." };
+  if (m.found.length >= 8) return { name: "The Wildcard", line: "Strange things keep happening around you." };
+  if (money < 0) return { name: "The Survivor", line: "Broke, tired and still standing." };
+  if (g !== null && g < 2.3) return { name: "The Free Spirit", line: "Grades are a social construct." };
+  return { name: "The Fresh Start", line: "Still finding your feet, and your people." };
+}
+
+/** The open threads at the end of the free term: reasons to find out what happens next. */
+export function cliffhangers(s: GameState): string[] {
+  const out: string[] = [];
+  const rel = (key: string) => {
+    const n = s.npcs.find((x) => x.npcKey === key);
+    return n ? relationshipFor(s, n.id) : undefined;
+  };
+  const jonah = rel("jonah");
+  if (jonah?.metDay != null) out.push("Jonah's app is about to launch, and he wants you in on it.");
+  const theo = rel("theo");
+  if (theo && theo.closeness >= 15) out.push("Theo has been quiet since finals. Something's wrong, and he hasn't told anyone.");
+  const maren = rel("maren");
+  if (maren?.metDay != null && out.length < 3) out.push("Maren is taking on more than anyone could carry.");
+  const crush = s.relationships.filter((r) => r.romance >= 10).sort((a, b) => b.romance - a.romance)[0];
+  if (crush) {
+    const n = s.npcs.find((x) => x.id === crush.npcId);
+    if (n) out.unshift(`You and ${n.firstName} never quite said it out loud.`);
+  }
+  if (out.length < 3) out.push("Spring term: internship applications open, and your major has to be decided.");
+  if (out.length < 3) out.push("Somewhere out there are legendary moments you haven't found yet.");
+  return out.slice(0, 3);
+}
+
+export function termEndView(s: GameState): TermEndView {
+  const title = lifeTitle(s);
+  const g = gpa(currentEducation(s) ?? s.education[0]);
+  const friends = s.relationships.filter((r) => r.metDay != null && r.closeness >= 35).length;
+  const m = momentsFound(s);
+  const top = SKILLS.map((k) => ({ name: k.name, level: skillLevel(s, k.key) })).sort((a, b) => b.level - a.level)[0] ?? null;
+  const highlights = [...s.story].filter((e) => e.significance >= 2).sort((a, b) => b.significance - a.significance || b.day - a.day).slice(0, 4).map((e) => e.title);
+  const shareText = [
+    `${s.character.firstName}'s first term in LifeOS: ${title.name}.`,
+    title.line,
+    g !== null ? `GPA ${g.toFixed(2)} · ${friends} real friend${friends === 1 ? "" : "s"} · ${m.found.length} moments found${m.count.legendary ? ` (${m.count.legendary} legendary!)` : ""}` : `${friends} real friends · ${m.found.length} moments found`,
+    ...highlights.slice(0, 2).map((h) => `• ${h}`),
+  ].join("\n");
+  return { title, gpa: g, friends, cashCents: cash(s), topSkill: top, moments: { found: m.found.length, rare: m.count.rare, legendary: m.count.legendary }, highlights, cliffhangers: cliffhangers(s), shareText };
 }

@@ -12,24 +12,71 @@ const CHIP = {
 } as const;
 
 /**
- * What just happened, front and centre: a card pops up over the screen with the outcome and
- * what it changed, and OK takes you back. Tapping outside or Escape also closes it.
+ * What just happened. Routine outcomes slide in as a toast that clears itself; anything that
+ * matters (a decision, a reply, a new day) pops up as a card, and OK takes you back. Tapping outside or Escape also closes it.
  * An overlay (sheet, event pop-up) renders its own copy so it sits above that overlay's backdrop.
  */
 export function ResultPanel({ npcNames, inSheet }: { npcNames: Record<string, string>; inSheet?: boolean }) {
-  const { response, seq, clear, overlays } = useResultStore();
+  const { response, minor, seq, clear, overlays } = useResultStore();
   const reduce = useReducedMotion();
   const ok = useRef<HTMLButtonElement>(null);
 
+  // A toast clears itself; it never takes focus, so play carries straight on.
   useEffect(() => {
-    if (!response) return;
+    if (!response || !minor) return;
+    const t = window.setTimeout(clear, 2400);
+    return () => window.clearTimeout(t);
+  }, [response, minor, seq, clear]);
+
+  useEffect(() => {
+    if (!response || minor) return;
     ok.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && clear();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [response, seq, clear]);
+  }, [response, minor, seq, clear]);
 
   if (overlays > 0 && !inSheet) return null;
+
+  if (response?.ok && minor) {
+    const r = response.result;
+    const changes = r.changes.filter((c) => c.delta === undefined || c.delta !== 0).sort((a, b) => Number(celebratory(b.label) || b.label.startsWith("Combo")) - Number(celebratory(a.label) || a.label.startsWith("Combo"))).slice(0, 4);
+    return (
+      <AnimatePresence>
+        <motion.button
+          key={seq}
+          type="button"
+          role="status"
+          aria-live="polite"
+          onClick={clear}
+          initial={reduce ? false : { y: 16, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ type: "spring", stiffness: 520, damping: 34 }}
+          className="fixed inset-x-0 bottom-[calc(7.5rem+env(safe-area-inset-bottom))] z-50 mx-auto block w-[calc(100%-2rem)] max-w-[428px] rounded-2xl bg-raised px-4 py-3 text-left shadow-raised"
+        >
+          <p className="text-[14.5px] font-semibold leading-snug text-ink">{r.headline || r.narrative[0]}</p>
+          {r.headline && r.narrative[0] && <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-ink-soft">{r.narrative[0]}</p>}
+          {changes.length > 0 && (
+            <ul className="mt-2 flex flex-wrap gap-1.5">
+              {changes.map((c, i) => (
+                <motion.li
+                  key={i}
+                  initial={reduce ? false : { scale: 0.6, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ type: "spring", stiffness: 600, damping: 22, delay: 0.05 + i * 0.05 }}
+                  className={cn("rounded-full px-2 py-0.5 text-[12px] font-semibold", celebratory(c.label) ? "rarity-badge-legendary" : c.label.startsWith("Combo") ? "bg-accent text-white" : CHIP[c.tone])}
+                >
+                  {c.label}
+                  {c.delta !== undefined && c.delta !== 0 && <span> {c.kind === "money" ? money(c.delta, { sign: true }) : signed(c.delta)}</span>}
+                </motion.li>
+              ))}
+            </ul>
+          )}
+        </motion.button>
+      </AnimatePresence>
+    );
+  }
 
   return (
     <AnimatePresence>
@@ -75,7 +122,7 @@ export function ResultPanel({ npcNames, inSheet }: { npcNames: Record<string, st
                   )}
                   {response.result.changes.length > 0 && (
                     <ul className="mt-4 flex flex-wrap justify-center gap-1.5">
-                      {response.result.changes.slice(0, 10).map((c, i) => (
+                      {response.result.changes.filter((c) => c.delta === undefined || c.delta !== 0).slice(0, 10).map((c, i) => (
                         <li key={i} className={cn("rounded-full px-2.5 py-1 text-[12.5px] font-semibold", CHIP[c.tone])}>
                           {c.label}
                           {c.delta !== undefined && c.delta !== 0 && <span> {c.kind === "money" ? money(c.delta, { sign: true }) : signed(c.delta)}</span>}
@@ -114,3 +161,5 @@ function signed(n: number) {
   const r = Math.abs(n) >= 10 ? Math.round(n) : Math.round(n * 10) / 10;
   return r > 0 ? `+${r}` : `−${Math.abs(r)}`;
 }
+
+const celebratory = (label: string) => label.startsWith("Level up") || label.startsWith("Combo x3") || label.startsWith("Combo x5") || label.startsWith("Combo x8");

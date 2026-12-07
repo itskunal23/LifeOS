@@ -1,8 +1,11 @@
 import { CLUB_BY_KEY } from "@/content/clubs";
 import { GOAL_BY_KEY, MAX_ACTIVE_GOALS } from "@/content/achievements";
 import { MAJOR_BY_KEY } from "@/content/academics";
+import { DIRECTION_BY_KEY } from "@/content/directions";
 import { POSITION_BY_KEY, TRACK_BY_KEY } from "@/content/careers";
 import { EVENT_BY_KEY } from "@/content/events";
+import { rollLucky } from "@/content/lucky";
+import { addMomentum } from "./momentum";
 import { LOCATION_BY_KEY, travelCostCents, travelHours, ORG_BY_KEY } from "@/content/world";
 import { actionAllowed, dayCap, FREE_LIMIT_REASON, FULL_ACCESS } from "./access";
 import { findActivity } from "./activities";
@@ -30,7 +33,7 @@ import {
 } from "./state";
 import { checkAchievements, checkGoals } from "./story";
 import { isLocationAvailable } from "./world";
-import { isWeekend } from "./time";
+import { FALL_FINALS, isWeekend, SPRING_FINALS, termAt, yearOffset } from "./time";
 import type { Change, CharacterIdentity, EngineContext, GameState, SkillKey } from "./types";
 
 export type ActionInput =
@@ -53,7 +56,8 @@ export type ActionInput =
   | { type: "share"; storyId: string }
   | { type: "goal"; goalKey: string; adopt: boolean }
   | { type: "read_messages"; npcId: string }
-  | { type: "identity"; identity: CharacterIdentity };
+  | { type: "identity"; identity: CharacterIdentity }
+  | { type: "direction"; direction: string };
 
 export interface ActionResult {
   ok: true;
@@ -115,6 +119,14 @@ export function performAction(input: GameState, action: ActionInput, ctx: Engine
       state.save.hour = Math.max(state.save.hour, startHour);
       spendTime(tx, inst.hours, Math.max(0, inst.energy));
       headline = inst.label;
+      addMomentum(tx);
+      const lucky = rollLucky(tx);
+      if (lucky) {
+        // A "story" change makes the result a card, not a toast: a surprise deserves a moment.
+        headline = lucky.jackpot ? "Jackpot!" : lucky.tone === "positive" ? "Lucky break!" : "Of all the luck";
+        tx.notes.push(lucky.text);
+        tx.changes.push({ kind: "story", label: lucky.tone === "positive" ? "Lucky break" : "Bad luck", tone: lucky.tone });
+      }
       break;
     }
     case "travel": {
@@ -146,6 +158,7 @@ export function performAction(input: GameState, action: ActionInput, ctx: Engine
       tx.notes.push(out.text);
       if (out.line) line = { npcId: npc.id, text: out.line };
       headline = `${opt.label}, ${npc.firstName}`;
+      addMomentum(tx);
       break;
     }
     case "message": {
@@ -187,6 +200,17 @@ export function performAction(input: GameState, action: ActionInput, ctx: Engine
       headline = "Profile updated";
       break;
     }
+    case "direction": {
+      // An aspiration, not a commitment: no time passes, and a declared major is never changed.
+      const d = DIRECTION_BY_KEY[action.direction];
+      if (!d) return fail(input, "Unknown career direction.");
+      if (state.character.flags.careerDirection === d.key) return fail(input, "That's already your direction.");
+      state.character.flags.careerDirection = d.key;
+      if (!currentEducation(state)?.majorKey) state.character.flags.intendedMajor = d.major ?? "";
+      headline = `New direction: ${d.name}`;
+      tx.notes.push(d.playable ? "You can feel your plans shifting. New opportunities will start to show up." : `You can feel your plans shifting. ${d.note ?? ""}`.trim());
+      break;
+    }
     case "end_day": {
       const fired = endDay(tx);
       headline = "A new day";
@@ -201,6 +225,7 @@ export function performAction(input: GameState, action: ActionInput, ctx: Engine
       const before = summaryNumbers(state);
       const out = runAutopilot(tx, action.routine, target);
       tx.changes.push(...diffSummary(before, summaryNumbers(state)));
+      tx.notes.push(...skipRecap(state, startDay, out.stoppedFor));
       headline = out.stoppedFor ? `Skipped ${out.days} day${out.days === 1 ? "" : "s"}. Something needs you` : `Skipped ${out.days} days`;
       focusEventId = out.stoppedFor;
       break;
@@ -281,6 +306,7 @@ export function performAction(input: GameState, action: ActionInput, ctx: Engine
       state.character.locationKey = orgLoc;
       tx.notes.push(doWork(tx, c, focus, overtime));
       spendTime(tx, hours, energy);
+      addMomentum(tx);
       headline = shiftBased ? `${track.focuses[0]!.label} at ${ORG_BY_KEY[c.orgKey]?.name}` : `${focus.label}${overtime ? " (late night)" : ""}`;
       break;
     }
@@ -380,6 +406,33 @@ export function performAction(input: GameState, action: ActionInput, ctx: Engine
 }
 
 // ── Summaries for skip-ahead feedback ────────────────────────────────────────
+
+/**
+ * What happened while you weren't watching, then one reason to keep going. Autopilot runs
+ * quietly, so without this a skipped week reads as a blank.
+ */
+function skipRecap(state: GameState, startDay: number, stoppedFor: string | null): string[] {
+  const out: string[] = [];
+  const story = state.story.filter((e) => e.day > startDay && e.significance >= 2).slice(-2);
+  for (const e of story) out.push(`${e.title}.`);
+  const lapsed = state.events.filter((e) => e.status === "expired" && e.resolvedDay !== null && e.resolvedDay > startDay && e.outcome);
+  // Small events don't stop a skip; they settle themselves. Say which, so the story isn't lost.
+  const titles = lapsed.map((e) => EVENT_BY_KEY[e.eventKey]?.title(state, e)).filter(Boolean);
+  if (titles.length === 1) out.push(`While you were busy: ${titles[0]}. It settled itself.`);
+  else if (titles.length > 1) out.push(`While you were busy: ${titles.slice(0, 2).join(", ")}${titles.length > 2 ? ` and ${titles.length - 2} more` : ""}. They settled themselves.`);
+  if (stoppedFor) return out;
+  // The hook: what's waiting, or what's coming.
+  const waiting = state.events.filter((e) => e.status === "pending");
+  const t = termAt(state.save.day);
+  if (waiting.length) {
+    const def = EVENT_BY_KEY[waiting[0]!.eventKey];
+    out.push(`Waiting on you: ${def ? def.title(state, waiting[0]!) : "a decision"}.`);
+  } else if (t.termIndex !== null && t.phase === "classes") {
+    const days = (t.season === "fall" ? FALL_FINALS : SPRING_FINALS) - yearOffset(state.save.day);
+    if (days <= 21) out.push(`Finals start in ${days} day${days === 1 ? "" : "s"}.`);
+  }
+  return out;
+}
 
 interface Numbers {
   money: number;

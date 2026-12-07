@@ -15,17 +15,17 @@ function playUntilStuck(s: GameState, ctx: EngineContext, maxSkips = 40) {
   return { state: s, reasons: [] as string[] };
 }
 
-describe("free first year", () => {
-  it("lets a free player live the whole first year, then stops exactly at year two", () => {
+describe("free first term", () => {
+  it("lets a free player live the whole first term, then stops the day grades come out", () => {
     const life = newLife({}, "free-year");
     const ctx: EngineContext = { ...life.ctx, access: { fullGame: false } };
     const { state, reasons } = playUntilStuck(life.state, ctx);
 
     expect(state.save.day).toBe(FREE_DAY_LIMIT);
     expect(reasons).toContain(FREE_LIMIT_REASON);
-    // The year was really lived: two graded terms and a year-end snapshot for the recap.
-    expect(state.education[0]?.termsCompleted).toBe(2);
-    expect(state.snapshots.some((x) => x.day === FREE_DAY_LIMIT)).toBe(true);
+    // The term was really lived: it's graded, so the player sees their first results.
+    expect(state.education[0]?.termsCompleted).toBe(1);
+    expect(state.enrollments.filter((e) => e.termIndex === 0).every((e) => e.letter !== null)).toBe(true);
 
     // Time can't move, but harmless actions still work.
     expect(performAction(state, { type: "end_day" }, ctx).result.ok).toBe(false);
@@ -34,7 +34,7 @@ describe("free first year", () => {
     expect(performAction(state, { type: "read_messages", npcId: someone.id }, ctx).result.ok).toBe(true);
   });
 
-  it("never skips past the free limit, even from late in the summer", () => {
+  it("never skips past the free limit, even from late in the term", () => {
     const life = newLife({}, "free-skip");
     const ctx: EngineContext = { ...life.ctx, access: { fullGame: false } };
     const s = { ...life.state, save: { ...life.state.save, day: FREE_DAY_LIMIT - 10 } };
@@ -43,7 +43,7 @@ describe("free first year", () => {
     expect(out.state.save.day).toBe(FREE_DAY_LIMIT);
   });
 
-  it("carries on into year two once the full game is unlocked", () => {
+  it("carries on into the break once the full game is unlocked", () => {
     const life = newLife({}, "free-year");
     const free: EngineContext = { ...life.ctx, access: { fullGame: false } };
     const { state } = playUntilStuck(life.state, free);

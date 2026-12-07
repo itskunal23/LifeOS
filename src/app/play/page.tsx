@@ -46,7 +46,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
       </p>
       {unlocked && slots.fullGame && (
         <p role="status" className="mt-4 rounded-lg border border-positive/40 bg-positive-soft px-3 py-2 text-[14px] text-positive">
-          The full game is unlocked. Every life can carry on past the first year.
+          The full game is unlocked. Every life can carry on past the first term.
         </p>
       )}
       {saved && !guest && (

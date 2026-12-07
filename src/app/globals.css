@@ -31,7 +31,34 @@
   --ease-spring: cubic-bezier(0.32, 1.25, 0.5, 1);
   --dur-fast: 120ms;
   --dur: 220ms;
-  color-scheme: light;
+  color-scheme: light dark;
+}
+
+/* Dark: the same roles on near-black, with the brighter system tints that stay legible. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;
+    --surface: #1c1c1e;
+    --surface-raised: #2c2c2e;
+    --sunken: #2c2c2e;
+    --ink: #f5f5f7;
+    --ink-soft: #d1d1d6;
+    --muted: #98989d;
+    --faint: #8e8e93;
+    --line: #38383a;
+    --line-strong: #48484a;
+    --accent: #0a84ff;
+    --accent-soft: #0a2a4a;
+    --positive: #30d158;
+    --negative: #ff453a;
+    --caution: #ff9f0a;
+    --positive-soft: #0f3319;
+    --negative-soft: #3d1210;
+    --caution-soft: #3a2600;
+    --steel: #0a84ff;
+    --steel-edge: #48484a;
+    --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 28px -14px rgb(0 0 0 / 0.8);
+  }
 }
 
 @theme inline {
@@ -122,7 +149,7 @@ body {
   .btn-steel {
     background: var(--accent);
     color: var(--accent-ink);
-    box-shadow: 0 6px 16px -8px rgb(0 113 227 / 0.55);
+    box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 55%, transparent);
     @apply font-semibold transition-[filter,transform] duration-150;
   }
   .btn-steel:hover:not(:disabled) {
@@ -188,15 +215,43 @@ body {
     }
   }
 
-  /* The one orchestrated moment: a new day's heading arrives when you press Next day. */
-  .day-turn {
-    animation: day-turn 520ms var(--ease-out);
+  /* A tab's content settles in; a new decision rises into place. Short, so taps feel instant. */
+  .screen-in {
+    animation: fade-up 180ms var(--ease-out);
   }
-  @keyframes day-turn {
+  .decision-in {
+    animation: fade-up 260ms var(--ease-out);
+  }
+  @keyframes fade-up {
     from {
-      transform: translateY(14px);
+      transform: translateY(8px);
       opacity: 0;
-      letter-spacing: 0.04em;
+    }
+  }
+
+  /* Rare and legendary moments: the card itself tells you you've hit something special. */
+  .rarity-rare {
+    box-shadow: inset 0 0 0 1.5px #8b5cf6;
+  }
+  .rarity-legendary {
+    box-shadow: inset 0 0 0 2px #f59e0b, 0 10px 30px -12px rgb(245 158 11 / 0.55);
+  }
+  .rarity-badge-rare {
+    background: #ede9fe;
+    color: #6d28d9;
+  }
+  .rarity-badge-legendary {
+    background: linear-gradient(100deg, #fde68a 20%, #fff7d6 40%, #fde68a 60%);
+    background-size: 250% 100%;
+    color: #92400e;
+    animation: shimmer 2.4s linear infinite;
+  }
+  @keyframes shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -150% 0;
     }
   }
 }

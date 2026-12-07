@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useCallback, useContext, useTransition } from "react";
 import { act } from "@/app/actions";
+import type { ActionResponse } from "@/server/game-service";
 import type { ActionInput } from "@/game-engine/actions";
 import { useResultStore } from "./result-store";
 
@@ -22,13 +23,26 @@ export function useAct() {
   const run = useCallback(
     (action: ActionInput, opts: { quiet?: boolean; onDone?: (ok: boolean) => void } = {}) => {
       if (!saveId) return;
+      // A tiny tap on phones that support it (Android); everywhere else the button's own press animation answers.
+      navigator.vibrate?.(8);
       startTransition(async () => {
         const res = await act(saveId, action, crypto.randomUUID());
-        if (!opts.quiet || !res.ok) show(res);
+        if (!opts.quiet || !res.ok) show(res, isMinor(action, res));
+        if (res.ok && (res.result.headline === "Jackpot!" || res.result.changes.some((c) => c.label.startsWith("Level up")))) navigator.vibrate?.([20, 40, 30]);
         opts.onDone?.(res.ok);
       });
     },
     [saveId, show],
   );
   return { run, pending };
+}
+
+/** Everyday actions whose outcome is worth a glance, not a tap: no time passed, nobody spoke, nothing big changed. */
+const ROUTINE_ACTIONS = new Set<ActionInput["type"]>(["activity", "travel", "work", "transfer", "goal", "club", "react", "message", "personal_day"]);
+const BIG_CHANGES = new Set(["story", "career", "academic"]);
+
+function isMinor(action: ActionInput, res: ActionResponse): boolean {
+  if (!res.ok || !ROUTINE_ACTIONS.has(action.type)) return false;
+  const r = res.result;
+  return r.daysPassed === 0 && !r.focusEventId && !r.line && !r.changes.some((c) => BIG_CHANGES.has(c.kind));
 }

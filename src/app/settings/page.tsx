@@ -40,7 +40,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <p className="mt-2 text-[14.5px]">Full game unlocked. Up to {slots.max} lives at once.</p>
         ) : (
           <p className="mt-2 text-[14.5px] text-ink-soft">
-            Free first year, up to {slots.max} lives.{" "}
+            Free first term, up to {slots.max} lives.{" "}
             <Link href="/unlock" className="text-accent hover:underline">
               See the full game
             </Link>

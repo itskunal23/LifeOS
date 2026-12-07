@@ -1,4 +1,4 @@
-import { YEAR_DAYS } from "./time";
+import { FALL_END } from "./time";
 import type { GameState } from "./types";
 
 // What a player may do depends on what they own. The server decides `fullGame` from the
@@ -12,20 +12,24 @@ export interface Access {
 export const FULL_ACCESS: Access = { fullGame: true };
 export const FREE_ACCESS: Access = { fullGame: false };
 
-/** The free game is the whole first year: two terms, the first exams, and the summer. */
-export const FREE_DAY_LIMIT = YEAR_DAYS;
+/**
+ * The free game is the first term: move-in, the first friendships, midterms, finals and the
+ * first grades, which come out the day after term ends. Short enough to finish, long enough
+ * to care about the people in it.
+ */
+export const FREE_DAY_LIMIT = FALL_END + 1;
 
-export const FREE_LIMIT_REASON = "Your free first year is complete. Unlock the full game to keep living this life.";
+export const FREE_LIMIT_REASON = "Your free first term is complete. Unlock the full game to keep living this life.";
 
-/** Things that don't move the story forward stay available after the free year ends. */
-const ALLOWED_AFTER_LIMIT = new Set(["read_messages", "react", "goal", "transfer", "identity"]);
+/** Things that don't move the story forward stay available after the free term ends. */
+const ALLOWED_AFTER_LIMIT = new Set(["read_messages", "react", "goal", "transfer", "identity", "direction"]);
 
-export function freeYearOver(state: GameState, access: Access): boolean {
+export function freeTierOver(state: GameState, access: Access): boolean {
   return !access.fullGame && state.save.day >= FREE_DAY_LIMIT;
 }
 
 export function actionAllowed(state: GameState, access: Access, actionType: string): boolean {
-  return !freeYearOver(state, access) || ALLOWED_AFTER_LIMIT.has(actionType);
+  return !freeTierOver(state, access) || ALLOWED_AFTER_LIMIT.has(actionType);
 }
 
 /** The last day time may advance to. */

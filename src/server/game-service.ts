@@ -161,7 +161,7 @@ export async function runAction(saveId: string, action: ActionInput, idempotency
       return { ok: false, reasons: ["Something went wrong saving your game. Nothing was changed. Please try again."] };
     }
     trackMilestones(user.id, before, outcome.state, action);
-    if (!access.fullGame && before.save.day < FREE_DAY_LIMIT && outcome.state.save.day >= FREE_DAY_LIMIT) track(user.id, "free_year_completed");
+    if (!access.fullGame && before.save.day < FREE_DAY_LIMIT && outcome.state.save.day >= FREE_DAY_LIMIT) track(user.id, "free_tier_completed");
     return response;
   }
   return { ok: false, reasons: ["Your game was updated in another tab. Refresh and try again."] };

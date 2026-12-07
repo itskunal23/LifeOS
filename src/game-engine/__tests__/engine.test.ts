@@ -45,7 +45,9 @@ describe("character creation", () => {
 
   it("rejects invalid input", () => {
     expect(validateNewLife({ ...baseInput, firstName: "" })).not.toHaveLength(0);
-    expect(validateNewLife({ ...baseInput, interests: [] })).not.toHaveLength(0);
+    // Interests are optional now (a career direction can supply them), but capped at three.
+    expect(validateNewLife({ ...baseInput, interests: ["technology", "games", "music", "science"] })).not.toHaveLength(0);
+    expect(validateNewLife({ ...baseInput, interests: ["knitting"] })).not.toHaveLength(0);
     expect(validateNewLife({ ...baseInput, background: "royalty" })).not.toHaveLength(0);
     expect(validateNewLife({ ...baseInput, tendencies: { openness: 9 } })).not.toHaveLength(0);
     expect(validateNewLife(baseInput)).toEqual([]);

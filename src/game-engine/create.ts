@@ -2,6 +2,7 @@ import { FULL_ACCESS, type Access } from "./access";
 import { BACKGROUND_BY_KEY, INTEREST_BY_KEY } from "@/content/skills";
 import { GOAL_BY_KEY } from "@/content/achievements";
 import { MAJOR_BY_KEY } from "@/content/academics";
+import { DIRECTION_BY_KEY } from "@/content/directions";
 import { CREDIT_LIMIT_CENTS } from "@/content/careers";
 import { universityFlags, universityOffers, type UniversityType } from "@/content/universities";
 import { CHILDHOOD, childhoodOptions, type ChildhoodChoices } from "@/content/childhood";
@@ -10,6 +11,7 @@ import { snapshotData } from "./clock";
 import { chargeTermFees, newEnrollment } from "./education";
 import { triggerEvents } from "./events";
 import { createNpcs } from "./npcs";
+import { rollFortune } from "@/content/fortunes";
 import { seededFloat } from "./rng";
 import { makeTx, xpForLevel } from "./state";
 import { originSentence } from "./identity";
@@ -27,6 +29,8 @@ export interface NewLifeInput {
   tendencies: Partial<Record<keyof Traits, number>>;
   intendedMajor: string | null;
   goals: string[];
+  /** starting career aspiration (content/directions.ts); changeable later, unlocks its scenarios */
+  direction?: string | null;
   /** which of the three offers generated from `seed` the player accepted */
   university?: { seed: string; type: UniversityType };
   /** answers to the childhood flashback; each nudges traits and starting skills */
@@ -46,13 +50,21 @@ const FIRST_TERM: Record<string, string[]> = {
   undecided: ["writ100", "econ101", "psy101", "cs101"],
 };
 
+/** A career direction fills in the intended major and interests the player didn't choose themselves. */
+function withDirection(input: NewLifeInput): NewLifeInput {
+  const d = input.direction ? DIRECTION_BY_KEY[input.direction] : undefined;
+  if (!d) return input;
+  return { ...input, intendedMajor: input.intendedMajor ?? d.major, interests: input.interests.length ? input.interests : d.interests.slice(0, 3) };
+}
+
 export function validateNewLife(input: NewLifeInput, access: Access = FULL_ACCESS): string[] {
   const errors: string[] = [];
   if (!input.firstName.trim() || input.firstName.length > 40) errors.push("First name must be 1 to 40 characters.");
   if (!input.lastName.trim() || input.lastName.length > 40) errors.push("Last name must be 1 to 40 characters.");
   if (!BACKGROUND_BY_KEY[input.background]) errors.push("Choose a background.");
   else if (BACKGROUND_BY_KEY[input.background]!.premium && !access.fullGame) errors.push("That background is part of the full game.");
-  if (input.interests.length < 1 || input.interests.length > 3) errors.push("Pick one to three interests.");
+  if (input.interests.length > 3) errors.push("Pick up to three interests.");
+  if (input.direction && !DIRECTION_BY_KEY[input.direction]) errors.push("Unknown career direction.");
   if (input.interests.some((i) => !INTEREST_BY_KEY[i])) errors.push("Unknown interest.");
   if (input.intendedMajor && !MAJOR_BY_KEY[input.intendedMajor]) errors.push("Unknown major.");
   if (input.goals.length > 2 || input.goals.some((g) => !GOAL_BY_KEY[g])) errors.push("Pick up to two goals.");
@@ -64,7 +76,8 @@ export function validateNewLife(input: NewLifeInput, access: Access = FULL_ACCES
   return errors;
 }
 
-export function createNewLife(saveId: string, seed: string, input: NewLifeInput, ctx: EngineContext): GameState {
+export function createNewLife(saveId: string, seed: string, raw: NewLifeInput, ctx: EngineContext): GameState {
+  const input = withDirection(raw);
   const bg = BACKGROUND_BY_KEY[input.background]!;
   const past = childhoodOptions(input.childhood);
   const nudge = (k: keyof Traits) => Math.max(-2, Math.min(2, (input.tendencies[k] ?? 0) + past.reduce((sum, p) => sum + (p.option.traits[k] ?? 0), 0)));
@@ -93,7 +106,7 @@ export function createNewLife(saveId: string, seed: string, input: NewLifeInput,
       stress: 18,
       locationKey: "fenwick_hall",
       homeKey: "fenwick_hall",
-      flags: { intendedMajor: input.intendedMajor ?? "", ...universityFlags(uni), ...Object.assign({}, ...past.map((p) => p.option.flags ?? {})) },
+      flags: { intendedMajor: input.intendedMajor ?? "", ...(input.direction ? { careerDirection: input.direction } : {}), ...universityFlags(uni), ...Object.assign({}, ...past.map((p) => p.option.flags ?? {})) },
       identity: input.identity ?? null,
     },
     skills: ALL_SKILLS.map((k) => {
@@ -162,6 +175,8 @@ export function createNewLife(saveId: string, seed: string, input: NewLifeInput,
     body: [originSentence(state.character), `Moved into Wexler Hall, room 4B, with a roommate named Theo Okafor.`].filter(Boolean).join(" "),
     significance: 3,
   });
+  const fortune = rollFortune(tx);
+  addStory(tx, { category: "life", title: fortune.title, body: fortune.body, significance: fortune.rarity === "common" ? 1 : fortune.rarity === "rare" ? 2 : 3 });
   state.snapshots.push({ id: ctx.newId(), saveId, day: 0, kind: "year_start", data: snapshotData(tx) });
   triggerEvents(tx);
   return state;

@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The idle dev badge sits bottom-left, exactly over the Today tab on a phone, and swallows
+  // taps there. Hidden while idle; compile and runtime errors still show.
+  devIndicators: false,
   async headers() {
     return [
       {

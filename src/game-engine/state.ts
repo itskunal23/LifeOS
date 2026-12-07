@@ -61,7 +61,7 @@ export function playerName(state: GameState): string {
   return state.character.firstName;
 }
 
-const STAT_LABEL: Record<StatKey, string> = { energy: "Energy", wellbeing: "Wellbeing", stress: "Stress" };
+
 
 export function adjustStat(tx: Tx, key: StatKey, delta: number) {
   const c = tx.state.character;
@@ -69,8 +69,9 @@ export function adjustStat(tx: Tx, key: StatKey, delta: number) {
   c[key] = clamp(round1(before + delta), 0, 100);
   const actual = round1(c[key] - before);
   if (actual !== 0 && key !== "energy") {
-    const good = key === "stress" ? actual < 0 : actual > 0;
-    change(tx, { kind: "stat", label: STAT_LABEL[key], delta: actual, tone: good ? "positive" : "negative" });
+    // Players see one Mood bar: the average of wellbeing and calm (100 - stress).
+    const mood = round1((key === "stress" ? -actual : actual) / 2);
+    if (mood !== 0) change(tx, { kind: "stat", label: "Mood", delta: mood, tone: mood > 0 ? "positive" : "negative" });
   }
 }
 

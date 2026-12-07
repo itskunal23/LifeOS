@@ -32,6 +32,9 @@ export function gainSkill(tx: Tx, key: SkillKey, baseXp: number): number {
   const delta = Math.round((exactLevel(row.xp) - before) * 10) / 10;
   if (delta !== 0) {
     change(tx, { kind: "skill", label: SKILL_BY_KEY[key].name, delta, tone: delta > 0 ? "positive" : "negative" });
+    // Every ten levels is a milestone worth a moment: the UI celebrates "Level up" chips.
+    const tier = Math.floor(exactLevel(row.xp) / 10);
+    if (delta > 0 && tier > Math.floor(before / 10)) change(tx, { kind: "skill", label: `Level up: ${SKILL_BY_KEY[key].name} ${tier * 10}`, tone: "positive" });
   }
   return delta;
 }
