@@ -395,6 +395,7 @@ const theoStruggling: EventDef = {
 
 const marenBurnout: EventDef = {
   key: "maren_burnout",
+  contentNote: "A friend in distress",
   category: "social",
   importance: "major",
   trigger: "condition",
@@ -1095,6 +1096,7 @@ const clubElection: EventDef = {
 
 const burnout: EventDef = {
   key: "burnout",
+  contentNote: "Burnout",
   category: "health",
   importance: "major",
   trigger: "condition",

@@ -48,7 +48,7 @@ async function createCharacter(page: Page, c: Choices) {
     await page.getByRole("button", { name: `Add “${c.hometown.custom}” as my hometown` }).click();
     await pick(page, "Country it's in", c.hometown.countrySearch, c.hometown.country);
   }
-  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Customise" }).click();
   await page.getByRole("radio", { name: /Technology/ }).click();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Start my life" }).click();

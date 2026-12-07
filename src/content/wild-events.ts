@@ -43,6 +43,7 @@ const pass = (label: string, text: string, benefits: string[] = []): EventDef["c
 
 const scratchCard: EventDef = {
   key: "wild_scratchcard",
+  contentNote: "Gambling",
   rarity: "common",
   category: "finance",
   importance: "minor",
@@ -59,25 +60,26 @@ const scratchCard: EventDef = {
       key: "scratch",
       label: "Buy one for $5",
       unavailable: (s) => (canAfford({ state: s }, 5_00) ? null : "You can't spare $5 right now."),
-      preview: () => ({ costCents: 5_00, benefits: ["Could be anything"], risks: ["Probably nothing"], certainty: "long shot" }),
+      preview: () => ({ costCents: 5_00, benefits: ["A tiny chance of something big"], risks: ["Most cards win nothing"], certainty: "long shot" }),
       resolve: (tx) => {
         spend(tx, 5_00, "fun", "Scratch card");
         const r = roll(tx.state);
-        if (r < 0.01) {
+        // Like a real one, it pays back less than it costs: about $3.60 per $5 on average.
+        if (r < 0.0002) {
           earn(tx, 10_000_00, "winnings", "Scratch card: TOP PRIZE");
           adjustStat(tx, "wellbeing", 20);
           addStory(tx, { category: "finance", title: "Won $10,000 on a scratch card", body: "Three gulls in a row. The man behind the counter had to call head office to believe it.", significance: 3 });
           return "Gull. Gull. You stop breathing. GULL. The man behind the counter reads it twice, phones someone, and then shakes your hand for a very long time. $10,000.";
         }
-        if (r < 0.05) {
-          earn(tx, 500_00, "winnings", "Scratch card win");
+        if (r < 0.002) {
+          earn(tx, 250_00, "winnings", "Scratch card win");
           adjustStat(tx, "wellbeing", 8);
-          addStory(tx, { category: "finance", title: "Won $500 on a scratch card", body: "Five dollars became five hundred. You told everyone.", significance: 2 });
-          return "Two gulls and a gold anchor. $500. You walk out trying very hard to look normal.";
+          addStory(tx, { category: "finance", title: "Won $250 on a scratch card", body: "Five dollars became two hundred and fifty. You told everyone.", significance: 2 });
+          return "Two gulls and a gold anchor. $250. You walk out trying very hard to look normal.";
         }
-        if (r < 0.3) {
-          earn(tx, 20_00, "winnings", "Scratch card win");
-          return "$20! You've quadrupled your money, which is the best return you've ever had on anything.";
+        if (r < 0.12) {
+          earn(tx, 10_00, "winnings", "Scratch card win");
+          return "$10! You've doubled your money. The man behind the counter suggests buying two more. You notice he would.";
         }
         return "Nothing. One gull, one anchor, one crab looking smug. You keep the card as a bookmark.";
       },
@@ -88,6 +90,7 @@ const scratchCard: EventDef = {
 
 const pokerNight: EventDef = {
   key: "wild_poker",
+  contentNote: "Gambling",
   rarity: "common",
   category: "social",
   importance: "minor",
@@ -111,7 +114,7 @@ const pokerNight: EventDef = {
         gainSkill(tx, "analysis", 6);
         gainSkill(tx, "communication", 4);
         if (chance(tx.state, odds(tx.state, "analysis", 25) * 0.6)) {
-          const pot = 60_00 + Math.round(roll(tx.state) * 80_00);
+          const pot = 40_00 + Math.round(roll(tx.state) * 40_00);
           earn(tx, pot, "winnings", "Poker night pot");
           adjustStat(tx, "wellbeing", 5);
           return "You fold for an hour, then go all in on a pair of sevens. Sunglasses calls. Sunglasses had nothing. You take the whole pot and a new nickname.";
@@ -128,7 +131,8 @@ const pokerNight: EventDef = {
         spend(tx, 20_00, "fun", "Poker buy-in");
         hours(tx, 2);
         adjustStat(tx, "wellbeing", 3);
-        if (chance(tx.state, 0.22)) {
+        // Playing every hand is how you lose: about $14 back per $20 on average.
+        if (chance(tx.state, 0.08)) {
           earn(tx, 180_00, "winnings", "Poker night: took every chip");
           addStory(tx, { category: "life", title: "Cleaned out the common room poker game", body: "You played every hand like you knew something. You didn't. It worked anyway.", significance: 2 });
           return "You play every hand like a lunatic and somehow it works. By midnight you have every chip on the table and the sunglasses are yours too.";
@@ -295,6 +299,7 @@ const strayDog: EventDef = {
 
 const regattaBet: EventDef = {
   key: "wild_regatta_bet",
+  contentNote: "Gambling",
   rarity: "common",
   category: "social",
   importance: "minor",
@@ -381,6 +386,7 @@ const inheritance: EventDef = {
 
 const harbourToken: EventDef = {
   key: "wild_token",
+  contentNote: "Gambling and risky investing",
   rarity: "rare",
   category: "finance",
   importance: "minor",
@@ -398,16 +404,17 @@ const harbourToken: EventDef = {
       key: "invest",
       label: "Put in $200",
       unavailable: (s) => (canAfford({ state: s }, 200_00) ? null : "You don't have $200 spare."),
-      preview: () => ({ costCents: 200_00, benefits: ["Could multiply"], risks: ["Could vanish entirely"], certainty: "long shot" }),
+      preview: () => ({ costCents: 200_00, benefits: ["Could multiply"], risks: ["Coins like this usually go to zero"], certainty: "long shot" }),
       resolve: (tx) => {
         spend(tx, 200_00, "investment", "HarbourCoin");
         const r = roll(tx.state);
-        if (r < 0.08) {
+        // A pump-and-dump: about $125 back per $200 on average, and most people lose it all.
+        if (r < 0.02) {
           earn(tx, 3_000_00, "investment", "Sold HarbourCoin at the peak");
           addStory(tx, { category: "finance", title: "Turned $200 into $3,000 on HarbourCoin", body: "You sold at the exact peak by pure accident, while trying to check the price.", significance: 3 });
           return "HarbourCoin goes up 1,400% in a week. You sell by accident while trying to check the price, at the exact peak. $3,000. Jonah held. Jonah lost everything. You buy him dinner.";
         }
-        if (r < 0.4) {
+        if (r < 0.15) {
           earn(tx, 500_00, "investment", "Sold HarbourCoin");
           return "It doubles, then doubles again. You panic-sell at $500. A day later it's worth nothing. You have never felt smarter.";
         }

@@ -53,9 +53,9 @@ export function ResultPanel({ npcNames, inSheet }: { npcNames: Record<string, st
           animate={{ y: 0, opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ type: "spring", stiffness: 520, damping: 34 }}
-          className="fixed inset-x-0 bottom-[calc(7.5rem+env(safe-area-inset-bottom))] z-50 mx-auto block w-[calc(100%-2rem)] max-w-[428px] rounded-2xl bg-raised px-4 py-3 text-left shadow-raised"
+          className="fixed inset-x-0 bottom-[calc(7.5rem+env(safe-area-inset-bottom))] z-50 mx-auto block w-[calc(100%-2rem)] max-w-[428px] rounded-2xl border-2 border-outline bg-raised px-4 py-3 text-left shadow-raised"
         >
-          <p className="text-[14.5px] font-semibold leading-snug text-ink">{r.headline || r.narrative[0]}</p>
+          <p className="font-hand text-[16px] font-bold leading-snug text-ink">{r.headline || r.narrative[0]}</p>
           {r.headline && r.narrative[0] && <p className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-ink-soft">{r.narrative[0]}</p>}
           {changes.length > 0 && (
             <ul className="mt-2 flex flex-wrap gap-1.5">
@@ -65,7 +65,7 @@ export function ResultPanel({ npcNames, inSheet }: { npcNames: Record<string, st
                   initial={reduce ? false : { scale: 0.6, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   transition={{ type: "spring", stiffness: 600, damping: 22, delay: 0.05 + i * 0.05 }}
-                  className={cn("rounded-full px-2 py-0.5 text-[12px] font-semibold", celebratory(c.label) ? "rarity-badge-legendary" : c.label.startsWith("Combo") ? "bg-accent text-white" : CHIP[c.tone])}
+                  className={cn("rounded-full border-2 border-outline px-2 py-px text-[12px] font-extrabold", celebratory(c.label) ? "rarity-badge-legendary" : c.label.startsWith("Combo") ? "bg-accent text-white" : CHIP[c.tone])}
                 >
                   {c.label}
                   {c.delta !== undefined && c.delta !== 0 && <span> {c.kind === "money" ? money(c.delta, { sign: true }) : signed(c.delta)}</span>}
@@ -83,7 +83,7 @@ export function ResultPanel({ npcNames, inSheet }: { npcNames: Record<string, st
       {response && (
         <motion.div
           key={seq}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/25 px-6"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1c1730]/45 px-6"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -96,12 +96,12 @@ export function ResultPanel({ npcNames, inSheet }: { npcNames: Record<string, st
             initial={reduce ? false : { scale: 0.9, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ type: "spring", stiffness: 520, damping: 30 }}
-            className="w-full max-w-[340px] overflow-hidden rounded-[18px] bg-raised text-center shadow-raised"
+            className="w-full max-w-[340px] overflow-hidden rounded-[22px] border-2 border-outline bg-raised text-center shadow-[0_5px_0_var(--outline)]"
           >
             <div className="max-h-[62dvh] overflow-y-auto px-5 pb-4 pt-5">
               {response.ok ? (
                 <>
-                  <p className="text-[18px] font-semibold leading-snug text-ink">{response.result.headline}</p>
+                  <p className="font-hand text-[22px] font-bold leading-snug text-ink">{response.result.headline}</p>
                   {response.result.daysPassed > 1 && (
                     <p className="mt-0.5 text-[13px] text-muted">
                       {response.result.daysPassed} days passed
@@ -115,7 +115,7 @@ export function ResultPanel({ npcNames, inSheet }: { npcNames: Record<string, st
                     </div>
                   )}
                   {response.result.line && (
-                    <p className="mt-3 rounded-xl bg-surface px-3 py-2 text-[14.5px] italic text-ink-soft">
+                    <p className="mt-3 rounded-2xl border-2 border-outline bg-social-soft px-3 py-2 font-hand text-[15px] text-ink">
                       “{response.result.line.text}”
                       {npcNames[response.result.line.npcId] && <span className="mt-0.5 block text-[12.5px] not-italic text-muted">{npcNames[response.result.line.npcId]}</span>}
                     </p>
@@ -123,7 +123,7 @@ export function ResultPanel({ npcNames, inSheet }: { npcNames: Record<string, st
                   {response.result.changes.length > 0 && (
                     <ul className="mt-4 flex flex-wrap justify-center gap-1.5">
                       {response.result.changes.filter((c) => c.delta === undefined || c.delta !== 0).slice(0, 10).map((c, i) => (
-                        <li key={i} className={cn("rounded-full px-2.5 py-1 text-[12.5px] font-semibold", CHIP[c.tone])}>
+                        <li key={i} className={cn("rounded-full border-2 border-outline px-2.5 py-0.5 text-[13px] font-extrabold", CHIP[c.tone])}>
                           {c.label}
                           {c.delta !== undefined && c.delta !== 0 && <span> {c.kind === "money" ? money(c.delta, { sign: true }) : signed(c.delta)}</span>}
                         </li>
@@ -133,7 +133,7 @@ export function ResultPanel({ npcNames, inSheet }: { npcNames: Record<string, st
                 </>
               ) : (
                 <>
-                  <p className="text-[17px] font-semibold text-ink">Not right now</p>
+                  <p className="font-hand text-[20px] font-bold text-ink">Not right now</p>
                   <ul className="mt-1.5 space-y-1 text-[14.5px] text-ink-soft">
                     {response.reasons.map((r) => (
                       <li key={r}>{r}</li>
@@ -146,7 +146,7 @@ export function ResultPanel({ npcNames, inSheet }: { npcNames: Record<string, st
               ref={ok}
               type="button"
               onClick={clear}
-              className="w-full border-t border-line py-3.5 text-[17px] font-semibold text-accent hover:bg-surface active:bg-sunken focus-visible:outline-offset-[-2px]"
+              className="btn-steel m-3 mt-1 block w-[calc(100%-1.5rem)] rounded-full py-3 text-[17px] focus-visible:outline-offset-2"
             >
               OK
             </button>

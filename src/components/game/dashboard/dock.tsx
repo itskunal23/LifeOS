@@ -11,6 +11,7 @@ import { SheetLink } from "./sheet";
 interface DockProps {
   saveId: string;
   hour: number;
+  energy: number;
   tomorrow: string;
   unread: number;
   disabled: boolean;
@@ -24,7 +25,7 @@ const TABS = [
 ] as const satisfies readonly { sheet: SheetKey | null; label: string; icon: unknown }[];
 
 /** Always on screen: the tabs and, on Today, the buttons that move time on. Places come to you on Today, so there is no Explore tab. */
-export function Dock({ saveId, hour, tomorrow, unread, disabled }: DockProps) {
+export function Dock({ saveId, hour, energy, tomorrow, unread, disabled }: DockProps) {
   const param = useSearchParams().get("sheet");
   const opening = useResultStore((s) => s.opening);
   // Light up the tapped tab at once; the content follows.
@@ -32,14 +33,14 @@ export function Dock({ saveId, hour, tomorrow, unread, disabled }: DockProps) {
   const onToday = !isTab(param);
 
   return (
-    <nav aria-label="Game" className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[460px] border-t border-line bg-bg/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150 md:border-x">
+    <nav aria-label="Game" className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[460px] border-t-2 border-outline bg-bg pb-[env(safe-area-inset-bottom)] md:border-x-2">
       {onToday && (
-        <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-1.5">
-          <SheetLink sheet="time" href={sheetHref(saveId, "time")} scroll={false} className="-ml-3 flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[14px] font-medium text-accent active:bg-accent-soft" aria-label="Skip ahead a week or to the next milestone">
+        <div className="flex items-center justify-between gap-2 border-b-2 border-dashed border-line-strong px-4 py-2">
+          <SheetLink sheet="time" href={sheetHref(saveId, "time")} scroll={false} className="-ml-3 flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[14.5px] font-bold text-accent active:bg-accent-soft" aria-label="Skip ahead a week or to the next milestone">
             <FastForward aria-hidden className="size-4" />
             Skip ahead
           </SheetLink>
-          <NextDay hour={hour} tomorrow={tomorrow} disabled={disabled} />
+          <NextDay hour={hour} spent={hour >= 18 || energy < 20} tomorrow={tomorrow} disabled={disabled} />
         </div>
       )}
       <div className="flex">
@@ -51,13 +52,15 @@ export function Dock({ saveId, hour, tomorrow, unread, disabled }: DockProps) {
               sheet={sheet}
               href={sheet ? sheetHref(saveId, sheet) : `/play/${saveId}`}
               aria-current={active ? "page" : undefined}
-              className={cn("relative flex min-h-[52px] flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors active:opacity-60", active ? "text-accent" : "text-muted hover:text-ink")}
+              className={cn("relative flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 text-[11.5px] font-bold transition-colors active:scale-95", active ? "text-ink" : "text-muted hover:text-ink")}
             >
-              {active && <motion.span layoutId="tab-dot" aria-hidden className="absolute top-0 h-[3px] w-8 rounded-b-full bg-accent" transition={{ type: "spring", duration: 0.3, bounce: 0.1 }} />}
-              <Icon aria-hidden className="size-[23px]" strokeWidth={active ? 2.2 : 1.8} />
+              <span className="relative flex h-8 w-14 items-center justify-center">
+                {active && <motion.span layoutId="tab-dot" aria-hidden className="absolute inset-0 rounded-full border-2 border-outline bg-accent-soft" transition={{ type: "spring", duration: 0.35, bounce: 0.25 }} />}
+                <Icon aria-hidden className={cn("relative size-[22px]", active && "text-accent")} strokeWidth={active ? 2.5 : 2} />
+              </span>
               {label}
               {sheet === "people" && unread > 0 && (
-                <span className="absolute left-1/2 top-1 ml-1.5 min-w-[18px] rounded-full bg-negative px-1 text-center text-[11px] font-semibold leading-[18px] text-white" aria-label={`${unread} unread`}>
+                <span className="absolute left-1/2 top-0.5 ml-2 min-w-[20px] rounded-full border-2 border-outline bg-negative px-1 text-center text-[11px] font-semibold leading-[18px] text-white" aria-label={`${unread} unread`}>
                   {unread}
                 </span>
               )}
@@ -69,7 +72,7 @@ export function Dock({ saveId, hour, tomorrow, unread, disabled }: DockProps) {
   );
 }
 
-function NextDay({ hour, tomorrow, disabled }: { hour: number; tomorrow: string; disabled: boolean }) {
+function NextDay({ hour, spent, tomorrow, disabled }: { hour: number; spent: boolean; tomorrow: string; disabled: boolean }) {
   const { run, pending } = useAct();
   return (
     <button
@@ -79,10 +82,10 @@ function NextDay({ hour, tomorrow, disabled }: { hour: number; tomorrow: string;
       aria-busy={pending}
       title={hour < 18 ? "Ends today early" : `Sleep until ${tomorrow}`}
       // Early in the day it's a quiet option, so a new player isn't nudged into skipping their day;
-      // by evening it's the obvious next step.
+      // by evening, or once you're exhausted, it's the obvious next step.
       className={cn(
-        "flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-[15px] font-semibold disabled:opacity-60",
-        hour >= 18 ? "btn-steel" : "border border-line-strong text-ink-soft active:bg-sunken",
+        "flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-[15px] disabled:opacity-60",
+        spent ? "btn-steel" : "btn-paper",
       )}
     >
       <Moon aria-hidden className={cn("size-4", pending && "animate-pulse")} strokeWidth={2.5} />

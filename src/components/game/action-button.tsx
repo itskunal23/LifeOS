@@ -40,8 +40,8 @@ export function ActionButton({ action, label, description, preview, level = "act
   const needsConfirm = level === "major" || level === "life";
   const go = () =>
     via
-      ? run({ type: "travel", to: via }, { quiet: true, onDone: (ok) => (ok ? run(action, { quiet, onDone }) : onDone?.(false)) })
-      : run(action, { quiet, onDone });
+      ? run({ type: "travel", to: via }, { quiet: true, expect: preview, onDone: (ok) => (ok ? run(action, { quiet, onDone, prepaid: !!preview?.costCents }) : onDone?.(false)) })
+      : run(action, { quiet, onDone, expect: preview });
   const onClick = () => (needsConfirm ? setConfirming(true) : go());
   const disabled = !!blocked || pending;
 
@@ -67,8 +67,8 @@ export function ActionButton({ action, label, description, preview, level = "act
         >
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline gap-2">
-              <span className={cn("text-[15px] font-medium", blocked ? "text-muted" : "text-ink")}>{label}</span>
-              {needsConfirm && tagLevel && !blocked && <span className="rounded-sm bg-caution-soft px-1.5 py-px text-[11px] font-medium text-caution">{level === "life" ? "Life decision" : "Big decision"}</span>}
+              <span className={cn("text-[15.5px] font-bold", blocked ? "text-muted" : "text-ink")}>{label}</span>
+              {needsConfirm && tagLevel && !blocked && <span className="rounded-full bg-caution-soft px-2 py-px text-[11px] font-bold text-caution">{level === "life" ? "Life decision" : "Big decision"}</span>}
             </div>
             {hint && <p className="mt-0.5 text-[13px] leading-snug text-muted">{hint}</p>}
             {description && <p className="mt-0.5 text-[13.5px] leading-snug text-muted">{description}</p>}
@@ -86,7 +86,7 @@ export function ActionButton({ action, label, description, preview, level = "act
               ) : null
             )}
           </div>
-          <span aria-hidden className="mt-0.5 shrink-0 transition-colors text-line-strong group-hover:text-muted">
+          <span aria-hidden className="mt-0.5 shrink-0 text-accent transition-transform group-hover:translate-x-0.5">
             {pending ? <Loader2 className="size-4 animate-spin" /> : !blocked && <ChevronRight className="size-[18px]" strokeWidth={2.25} />}
           </span>
         </button>
@@ -96,9 +96,9 @@ export function ActionButton({ action, label, description, preview, level = "act
   }
 
   const styles = {
-    pill: "rounded-full bg-accent-soft px-3.5 py-1.5 text-[13.5px] font-semibold text-accent hover:brightness-95 active:scale-95",
-    primary: "btn-steel rounded-lg px-4 py-2.5 text-sm active:scale-[0.97]",
-    ghost: "rounded-md px-3 py-2 text-sm font-medium text-accent hover:bg-accent-soft",
+    pill: "btn-paper rounded-full px-3.5 py-1.5 text-[13.5px] text-accent",
+    primary: "btn-steel rounded-full px-4 py-2.5 text-sm",
+    ghost: "rounded-full px-3 py-2 text-sm font-bold text-accent hover:bg-accent-soft",
   }[variant];
 
   return (

@@ -192,12 +192,11 @@ export async function deleteAccount(_: FormState, form: FormData): Promise<FormS
 /**
  * Unlocks the full game. Payments aren't connected yet, so this only works outside
  * production; there a checkout session will be created instead and the grant will come
- * from the payment provider's webhook. Guests must save their progress first, so a
- * purchase is never tied to a browser that can be cleared.
+ * from the payment provider's webhook. Email is optional: a guest can unlock too, and is
+ * told on the unlock page that a guest's unlock is kept in that browser until they add an email.
  */
 export async function unlockFullGame(_: FormState, form: FormData): Promise<FormState> {
   const { user } = await requireUser();
-  if (user.is_anonymous) return { error: "Save your progress first, so the full game belongs to your account." };
   if (!(await rateLimit(`unlock:${user.id}`, 5, 60_000))) return { error: "Too many attempts. Wait a minute and try again." };
   track(user.id, "unlock_requested");
   if ((await getAccess(user.id)).fullGame) redirect(returnTo(form.get("return")));

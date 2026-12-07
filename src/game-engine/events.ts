@@ -111,6 +111,7 @@ export interface EventView {
   category: string;
   importance: string;
   rarity: EventRarity | null;
+  contentNote: string | null;
   npcKey: string | null;
   day: number;
   expiresDay: number | null;
@@ -128,6 +129,7 @@ export function eventView(state: GameState, ev: GameEvent): EventView | null {
     category: def.category,
     importance: def.importance,
     rarity: def.trigger === "random" ? (def.rarity ?? "common") : null,
+    contentNote: def.contentNote ?? null,
     npcKey: def.npcKey?.(state, ev) ?? null,
     day: ev.day,
     expiresDay: ev.expiresDay,

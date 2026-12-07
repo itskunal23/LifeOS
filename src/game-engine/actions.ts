@@ -217,8 +217,8 @@ export function performAction(input: GameState, action: ActionInput, ctx: Engine
       const before = summaryNumbers(state);
       const fired = endDay(tx);
       tx.changes.push(...diffSummary(before, summaryNumbers(state)).filter((c) => c.kind !== "money"));
-      tx.notes.push(...report, ...skipRecap(state, startDay, fired[0]?.id ?? null));
-      headline = "A new day";
+      tx.notes.push(...report.lines, ...skipRecap(state, startDay, fired[0]?.id ?? null));
+      headline = report.headline;
       focusEventId = fired[0]?.id ?? null;
       break;
     }
@@ -417,13 +417,28 @@ export function performAction(input: GameState, action: ActionInput, ctx: Engine
  * quietly, so without this a skipped week reads as a blank.
  */
 /** One line on the day that's ending: did you show up for what was on? */
-function dayReport(state: GameState): string[] {
+/** How the day just ended went, for the end of the night: classes, money, and its best moment. */
+function dayReport(state: GameState): { lines: string[]; headline: string } {
+  const lines: string[] = [];
+  const today = state.save.day;
   const lectures = lecturesToday(state);
-  if (!lectures.length) return [];
-  const went = lectures.filter((l) => l.enrollment.lastAttendedDay === state.save.day).length;
-  if (went === lectures.length) return [`You made it to ${lectures.length === 1 ? "your class" : `all ${lectures.length} classes`} yesterday.`];
-  if (went === 0) return [`You missed ${lectures.length === 1 ? "your class" : `all ${lectures.length} classes`} yesterday.`];
-  return [`You made ${went} of ${lectures.length} classes yesterday.`];
+  const went = lectures.filter((l) => l.enrollment.lastAttendedDay === today).length;
+  if (lectures.length) {
+    const n = lectures.length === 1 ? "your class" : `all ${lectures.length} classes`;
+    lines.push(went === lectures.length ? `You made it to ${n}.` : went === 0 ? `You missed ${n}.` : `You made ${went} of ${lectures.length} classes.`);
+  }
+  const moves = state.transactions.filter((t) => t.day === today && t.category !== "opening");
+  const earned = moves.filter((t) => t.amountCents > 0).reduce((a, t) => a + t.amountCents, 0);
+  const spent = moves.filter((t) => t.amountCents < 0).reduce((a, t) => a + Math.abs(t.amountCents), 0);
+  const dollars = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
+  if (earned >= 100 && spent >= 100) lines.push(`You earned ${dollars(earned)} and spent ${dollars(spent)}.`);
+  else if (earned >= 100) lines.push(`You earned ${dollars(earned)}.`);
+  else if (spent >= 100) lines.push(`You spent ${dollars(spent)}.`);
+  // Ties go to the latest: the most recent big thing is the one the player remembers.
+  const best = state.story.filter((e) => e.day === today).reverse().sort((a, b) => b.significance - a.significance)[0];
+  if (best && best.significance >= 2) lines.push(`Best moment: ${best.title}.`);
+  const headline = best && best.significance >= 2 ? "A day to remember" : lectures.length && went === 0 ? "A day off, sort of" : "A new day";
+  return { lines, headline };
 }
 
 function skipRecap(state: GameState, startDay: number, stoppedFor: string | null): string[] {

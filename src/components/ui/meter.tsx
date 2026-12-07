@@ -29,7 +29,7 @@ export function Avatar({ initials, className, muted }: { initials: string; class
 export function SectionTitle({ children, aside, id }: { children: React.ReactNode; aside?: React.ReactNode; id?: string }) {
   return (
     <div className="mb-1.5 flex items-baseline justify-between gap-4 px-1">
-      <h2 id={id} className="text-[13px] font-semibold uppercase tracking-wide text-muted">
+      <h2 id={id} className="font-hand text-[17px] font-bold text-ink">
         {children}
       </h2>
       {aside}

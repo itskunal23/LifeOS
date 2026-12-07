@@ -9,11 +9,11 @@ import { ShareButton } from "./share-button";
  * The end of the free first term, shown like the end of a run: the title you earned, the
  * numbers, the open threads that make you want to know what happens next, and the offer.
  */
-export function TermEndPanel({ firstName, school, saveId, v, guest }: { firstName: string; school: string; saveId: string; v: TermEndView; guest: boolean }) {
+export function TermEndPanel({ firstName, school, saveId, v }: { firstName: string; school: string; saveId: string; v: TermEndView }) {
   return (
     <section aria-labelledby="term-end" className="space-y-5">
-      <div className="rarity-legendary rounded-2xl bg-surface p-5 text-center">
-        <p className="text-[12px] font-semibold uppercase tracking-wide text-muted">
+      <div className="rarity-legendary card p-5 text-center">
+        <p className="text-[13px] font-bold text-muted">
           {firstName}&apos;s first term at {school}
         </p>
         <h2 id="term-end" className="mt-2 text-[30px] font-bold leading-tight tracking-tight">
@@ -23,7 +23,7 @@ export function TermEndPanel({ firstName, school, saveId, v, guest }: { firstNam
         <dl className="mt-5 grid grid-cols-3 gap-3 text-center">
           <div>
             <dt className="text-[11.5px] text-muted">GPA</dt>
-            <dd className="text-[20px] font-semibold tabular-nums">{v.gpa === null ? "—" : v.gpa.toFixed(2)}</dd>
+            <dd className="text-[20px] font-semibold tabular-nums">{v.gpa === null ? "None yet" : v.gpa.toFixed(2)}</dd>
           </div>
           <div>
             <dt className="text-[11.5px] text-muted">Real friends</dt>
@@ -51,8 +51,8 @@ export function TermEndPanel({ firstName, school, saveId, v, guest }: { firstNam
         </div>
       </div>
 
-      <div className="rounded-2xl bg-surface p-5">
-        <p className="text-[12px] font-semibold uppercase tracking-wide text-muted">To be continued</p>
+      <div className="card p-5">
+        <p className="text-[13px] font-bold text-muted">To be continued</p>
         <ul className="mt-2 space-y-2 text-[15px] leading-snug">
           {v.cliffhangers.map((c) => (
             <li key={c} className="flex gap-2">
@@ -64,7 +64,7 @@ export function TermEndPanel({ firstName, school, saveId, v, guest }: { firstNam
         <p className="mt-4 text-[14px] text-ink-soft">Spring term, internships, graduation and life after, and every legendary moment still out there. {FULL_GAME.tagline}</p>
         <div className="mt-5 flex flex-col gap-3">
           <Link href={`/unlock?from=/play/${saveId}`} className="btn-steel flex min-h-12 items-center justify-center rounded-full px-5 text-[16px]">
-            {guest ? "Save your progress and keep going" : "Find out what happens next"}
+            Find out what happens next
           </Link>
           <Link href="/play/new" className="flex min-h-11 items-center justify-center rounded-full text-[15px] font-medium text-accent active:bg-accent-soft">
             Start a new life: different choices, different luck

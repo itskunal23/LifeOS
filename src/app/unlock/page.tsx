@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { Logo } from "@/components/logo";
-import { AuthForm } from "@/components/auth-form";
 import { FREE_TIER_SUMMARY, FULL_GAME } from "@/content/products";
 import { track } from "@/lib/analytics";
 import { devUnlockEnabled, fullGamePriceLabel, getAccess } from "@/server/entitlements";
@@ -52,18 +51,20 @@ export default async function UnlockPage({ searchParams }: { searchParams: Promi
               {returnTo ? "Keep living" : "Your lives"}
             </Link>
           </div>
-        ) : guest ? (
-          <div>
-            <h2 className="font-display text-[20px] font-semibold">First, save your progress</h2>
-            <p className="mb-6 mt-1 text-[14px] text-muted">
-              The full game belongs to your account, so add an email and password. Your lives come with you, and you can unlock straight after.
-            </p>
-            <AuthForm mode="save" next={returnTo ? `/unlock?from=${returnTo}` : "/unlock"} />
-          </div>
         ) : (
           <div>
-            {saved && <p role="status" className="mb-4 text-[14px] text-positive">Your progress is saved to {user.email}.</p>}
+            {saved && !guest && <p role="status" className="mb-4 text-[14px] text-positive">Your progress is saved to {user.email}.</p>}
             <UnlockForm returnTo={returnTo} available={devUnlockEnabled()} priceLabel={fullGamePriceLabel()} />
+            {/* Email stays optional, even here. Without one, a guest's lives and unlock stay in this browser. */}
+            {guest && (
+              <p className="mt-5 text-[13.5px] leading-snug text-muted">
+                You&apos;re playing as a guest, so your lives and this unlock are kept in this browser only. If you want them on other devices or safe from a cleared browser,{" "}
+                <Link href="/save" className="font-bold text-accent">
+                  add an email (optional)
+                </Link>
+                .
+              </p>
+            )}
           </div>
         )}
       </section>

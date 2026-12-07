@@ -3,12 +3,13 @@ import { useState, useTransition } from "react";
 import { useForm, useWatch, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { ArrowLeft, Briefcase, Check, ChevronDown, Compass, Cpu, FlaskConical, HeartHandshake, Megaphone, Palette, Scale, Stethoscope, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Briefcase, Check, ChevronDown, Compass, Cpu, Dices, FlaskConical, HeartHandshake, Megaphone, Palette, Scale, Stethoscope, type LucideIcon } from "lucide-react";
 import { createLife } from "@/app/actions";
 import { Logo } from "@/components/logo";
 import { newLifeSchema, type NewLifeForm } from "@/server/schemas";
 import { cn } from "@/lib/utils";
 import { EMPTY_IDENTITY } from "@/content/identity";
+import { nameFrom, unitFromSeed } from "@/content/names";
 import { personalityTendencies } from "@/content/directions";
 import { IdentityFields, type CountryOption } from "@/components/identity/identity-fields";
 
@@ -25,7 +26,7 @@ const STAGES = ["Who are you?", "What interests you?", "Your life begins"] as co
 const ICONS: Record<string, LucideIcon> = { technology: Cpu, business: Briefcase, research: FlaskConical, healthcare: Stethoscope, creative: Palette, media: Megaphone, people: HeartHandshake, law: Scale, undecided: Compass };
 const DEFAULT_BACKGROUND = "supported";
 
-/** Three short stages, then straight into the first evening. Everything optional is folded away. */
+/** One tap to start: a name is ready and everything else has a default. Customising is two optional stages more. */
 export function Onboarding({ backgrounds, countries, directions, personality, universities }: Props) {
   const [stage, setStage] = useState(0);
   const [dir, setDir] = useState(1);
@@ -37,8 +38,8 @@ export function Onboarding({ backgrounds, countries, directions, personality, un
   const form = useForm<NewLifeForm>({
     resolver: zodResolver(newLifeSchema),
     defaultValues: {
-      firstName: "",
-      lastName: "",
+      // Seeded from the server's id, so the name shown first is the same in the HTML and after hydration.
+      ...nameFrom(unitFromSeed(universities.seed)),
       pronouns: "they",
       background: backgrounds.find((b) => b.key === DEFAULT_BACKGROUND && !b.locked)?.key ?? backgrounds.find((b) => !b.locked)?.key ?? "",
       interests: [],
@@ -66,6 +67,17 @@ export function Onboarding({ backgrounds, countries, directions, personality, un
     if (stage === 0 && !(await trigger(["firstName", "lastName", "pronouns", "identity"]))) return;
     if (stage === 1 && !values.direction) chooseDirection("undecided");
     go(stage + 1);
+  };
+  const reroll = () => {
+    const n = nameFrom(Math.random());
+    setValue("firstName", n.firstName, { shouldValidate: true });
+    setValue("lastName", n.lastName, { shouldValidate: true });
+  };
+  // Start straight from the first screen: no direction means undecided, the rest keeps its defaults.
+  const startNow = async () => {
+    if (!(await trigger(["firstName", "lastName", "pronouns", "identity"]))) return;
+    if (!values.direction) chooseDirection("undecided");
+    void submit();
   };
   const chooseDirection = (key: string) => {
     setValue("direction", key);
@@ -117,8 +129,8 @@ export function Onboarding({ backgrounds, countries, directions, personality, un
   return (
     <MotionConfig reducedMotion="user">
       <form
-        // Enter in a text field on an earlier stage moves on rather than creating the life.
-        onSubmit={(e) => (stage < STAGES.length - 1 ? (e.preventDefault(), void next()) : submit(e))}
+        // Enter on the first screen starts, like its main button; on the customise stages it moves on.
+        onSubmit={(e) => (stage === 0 ? (e.preventDefault(), void startNow()) : stage < STAGES.length - 1 ? (e.preventDefault(), void next()) : submit(e))}
         className="mx-auto flex min-h-dvh max-w-[520px] flex-col px-5 pt-[max(1rem,env(safe-area-inset-top))]"
         noValidate
       >
@@ -148,7 +160,7 @@ export function Onboarding({ backgrounds, countries, directions, personality, un
               <p className="sr-only">
                 Step {stage + 1} of {STAGES.length}
               </p>
-              <h1 id="stage-title" className="text-[28px] font-bold leading-tight tracking-tight">
+              <h1 id="stage-title" className="font-hand text-[30px] font-bold leading-tight">
                 {STAGES[stage]}
               </h1>
 
@@ -163,6 +175,10 @@ export function Onboarding({ backgrounds, countries, directions, personality, un
                       </label>
                     ))}
                   </div>
+                  <button type="button" onClick={reroll} className="-mt-2 inline-flex min-h-11 items-center gap-2 rounded-full px-1 text-[14.5px] font-medium text-accent active:opacity-60">
+                    <Dices aria-hidden className="size-[18px]" />
+                    Give me another name
+                  </button>
                   <fieldset>
                     <legend className="text-[13px] font-medium text-ink-soft">Pronouns</legend>
                     <div className="mt-1.5 grid grid-cols-3 gap-1 rounded-xl bg-sunken p-1">
@@ -175,7 +191,7 @@ export function Onboarding({ backgrounds, countries, directions, personality, un
                       ))}
                     </div>
                   </fieldset>
-                  <div className="rounded-2xl bg-surface">
+                  <div className="card">
                     <button type="button" aria-expanded={showOrigin} onClick={() => setShowOrigin((v) => !v)} className="flex min-h-12 w-full items-center justify-between px-4 text-left">
                       <span>
                         <span className="block text-[15px] font-medium">Where you&apos;re from</span>
@@ -205,7 +221,7 @@ export function Onboarding({ backgrounds, countries, directions, personality, un
 
               {stage === 1 && (
                 <div className="mt-2">
-                  <p className="text-[14.5px] text-muted">A direction, not a contract. Change it any time.</p>
+                  <p className="text-[14.5px] text-muted">You can change this any time.</p>
                   {/* Directions with careers you can hold come first; the rest shape study and story only, and say so up front. */}
                   <div role="radiogroup" aria-label="Career direction" className="mt-4 space-y-3">
                     <div className="grid grid-cols-2 gap-2">{directions.filter((d) => d.playable).map(directionCard)}</div>
@@ -236,7 +252,7 @@ export function Onboarding({ backgrounds, countries, directions, personality, un
                     </div>
                   </fieldset>
 
-                  <div className="divide-y divide-line rounded-2xl bg-surface">
+                  <div className="divide-y divide-line card">
                     <Choice label="School" value={school.name} detail={`${school.kind}, ${school.tuition}`} open={open === "school"} onToggle={() => setOpen(open === "school" ? null : "school")}>
                       {universities.offers.map((u) => (
                         <Option key={u.type} on={u.type === school.type} title={u.name} body={u.pitch} meta={`${u.kind}. ${u.tuition}.`} onPick={() => (setValue("university", { seed: universities.seed, type: u.type }), setOpen(null))} />
@@ -266,7 +282,16 @@ export function Onboarding({ backgrounds, countries, directions, personality, un
               <ArrowLeft aria-hidden className="size-5" />
             </button>
           )}
-          {stage < STAGES.length - 1 ? (
+          {stage === 0 ? (
+            <>
+              <button key="customise" type="button" onClick={next} disabled={pending} className="h-12 shrink-0 rounded-full border border-line-strong px-5 text-[16px] font-semibold text-ink-soft active:bg-sunken">
+                Customise
+              </button>
+              <button key="start-now" type="button" onClick={startNow} disabled={pending} className="btn-steel h-12 flex-1 rounded-full text-[16px] disabled:opacity-70">
+                Start my life
+              </button>
+            </>
+          ) : stage < STAGES.length - 1 ? (
             <button key="continue" type="button" onClick={next} className="btn-steel h-12 flex-1 rounded-full text-[16px]">
               {stage === 1 && !values.direction ? "Skip, I'm undecided" : "Continue"}
             </button>
@@ -303,7 +328,7 @@ function Option({ on, locked, title, body, meta, onPick }: { on: boolean; locked
     <button type="button" role="radio" aria-checked={on} disabled={locked} onClick={onPick} className={cn("block w-full rounded-xl border px-3 py-2.5 text-left", on ? "border-accent bg-accent-soft" : "border-transparent bg-raised", locked && "opacity-60")}>
       <span className="flex items-center gap-2 text-[15px] font-medium">
         {title}
-        {locked && <span className="rounded-sm bg-sunken px-1.5 py-px text-[10.5px] font-medium uppercase tracking-wider text-muted">Full game</span>}
+        {locked && <span className="rounded-sm bg-sunken px-1.5 py-px text-[11px] font-bold text-muted">Full game</span>}
       </span>
       <span className="mt-0.5 block text-[13px] leading-snug text-muted">{body}</span>
       <span className="mt-0.5 block text-[12px] text-ink-soft">{meta}</span>
@@ -319,7 +344,7 @@ function Beginning({ name }: { name: string }) {
         Your new life begins.
       </motion.p>
       <motion.p className="mt-3 max-w-[22rem] text-[17px] leading-relaxed text-ink-soft" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6, duration: 0.4 }}>
-        {name ? `${name}, you` : "You"} are eighteen. A new city, a new university, and a future that hasn&apos;t been written yet.
+        {name ? `${name}, you` : "You"} are eighteen, and you&apos;ve just moved to Larkhaven. Nobody here knows you yet.
       </motion.p>
       <motion.span aria-hidden className="mt-8 h-1 w-24 overflow-hidden rounded-full bg-sunken" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1 }}>
         <motion.span className="block h-full w-1/3 rounded-full bg-accent" animate={{ x: ["-100%", "300%"] }} transition={{ repeat: Infinity, duration: 1.1, ease: "easeInOut" }} />

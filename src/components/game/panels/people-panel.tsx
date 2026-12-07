@@ -23,7 +23,7 @@ export async function PeoplePanel({ saveId, p }: { saveId: string; p: string | n
         {v.people.length === 0 ? (
           <Empty>You haven&apos;t met anyone yet. Go somewhere people are.</Empty>
         ) : (
-          <ul className="divide-y divide-line rounded-2xl bg-surface px-4">
+          <ul className="divide-y divide-line card px-4">
             {v.people.map((person) => (
               <li key={person.id}>
                 <Link

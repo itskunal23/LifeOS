@@ -30,6 +30,8 @@ export interface EventDef {
   key: string;
   /** Random events only: how special it is to see this one. Collected in My Life. */
   rarity?: EventRarity;
+  /** a short content note shown on the card, for themes some players may want warning of */
+  contentNote?: string;
   category: EventCategory;
   importance: EventImportance;
   /**

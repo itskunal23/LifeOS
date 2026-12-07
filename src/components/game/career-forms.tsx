@@ -10,7 +10,7 @@ export function DirectionPicker({ current, note, options }: { current: { key: st
   const [open, setOpen] = useState(false);
   const { run, pending } = useAct();
   return (
-    <div className="rounded-2xl bg-surface">
+    <div className="card">
       <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left">
         <Compass aria-hidden className="size-5 shrink-0 text-accent" />
         <span className="min-w-0 flex-1">
@@ -69,7 +69,7 @@ export function Registration({ options, current, recommended, termLabel, listedB
   // Already registered: the courses are listed under "This term", so only offer the change.
   if (current.length && listedBelow) {
     return (
-      <div className="rounded-2xl bg-surface px-4 py-3">
+      <div className="card px-4 py-3">
         <div className="flex items-center justify-between gap-3">
           <p className="text-[14px] text-muted">Add/drop is open for {termLabel}.</p>
           <button type="button" aria-expanded={choosing} onClick={() => setChoosing((c) => !c)} className="min-h-11 shrink-0 rounded-full px-3 text-[14px] font-medium text-accent">
@@ -86,7 +86,7 @@ export function Registration({ options, current, recommended, termLabel, listedB
   }
   const same = current.length === recommended.length && current.every((k) => recommended.includes(k));
   return (
-    <div className="rounded-2xl bg-surface p-4">
+    <div className="card p-4">
       <p className="text-[16px] font-semibold">{current.length ? `Your courses for ${termLabel}` : `Courses for ${termLabel}`}</p>
       <p className="mt-0.5 text-[13px] leading-snug text-muted">
         {current.length ? "Add/drop is open, so you can still change them." : "Recommended for your direction, with no clashes. Skip it and they're picked for you."}

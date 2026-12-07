@@ -51,7 +51,7 @@ test("a new player goes from the landing page to a lived first term", async ({ p
   await page.getByRole("option", { name: /Canada/ }).first().click();
   await page.getByRole("combobox", { name: "Hometown" }).fill("Toron");
   await page.getByRole("option", { name: /Toronto, Canada/ }).first().click();
-  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Customise" }).click();
 
   // 7. A career direction, not a major or courses.
   await page.getByRole("radio", { name: /Technology/ }).click();
@@ -122,7 +122,7 @@ test("a new player goes from the landing page to a lived first term", async ({ p
     await sheet.getByRole("button", { name: "OK", exact: true }).click();
   }
   await expect(termEnd).toBeVisible();
-  await expect(page.getByRole("link", { name: /Find out what happens next|Save your progress and keep going/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Find out what happens next/ })).toBeVisible();
   await expect(page.getByRole("button", { name: "Share your term" })).toBeVisible();
 
   // The first term was really graded.
@@ -131,7 +131,29 @@ test("a new player goes from the landing page to a lived first term", async ({ p
 
   // 18. Persistence: a reload shows the same day.
   await page.goto(base);
-  const dated = await page.locator("header p").filter({ hasText: /·/ }).first().textContent();
+  const dated = await page.locator("header p").filter({ hasText: /\d(am|pm)/ }).first().textContent();
   await page.reload();
-  await expect(page.locator("header p").filter({ hasText: /·/ }).first()).toHaveText(dated!);
+  await expect(page.locator("header p").filter({ hasText: /\d(am|pm)/ }).first()).toHaveText(dated!);
+});
+
+test("a new player can start a life in two taps, without typing", async ({ page }) => {
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250) + 1}` });
+  await page.goto("/");
+  await page.getByRole("button", { name: /Start your life/ }).click();
+  await expect(page).toHaveURL(/\/play\/new/);
+  // A name is already there, and another is one tap away.
+  const first = page.getByLabel("First name");
+  await expect(first).not.toHaveValue("");
+  await expect(page.getByLabel("Last name")).not.toHaveValue("");
+  await page.getByRole("button", { name: "Give me another name" }).click();
+  await expect(first).not.toHaveValue("");
+  await page.getByRole("button", { name: "Start my life" }).click();
+  await expect(page).toHaveURL(/\/play\/[0-9a-f-]{36}$/);
+  // Straight into the first decision, answered in one tap: no "are you sure?".
+  const card = page.locator("article[aria-labelledby^='ev-']").first();
+  await expect(card).toBeVisible();
+  await card.locator("button:visible:not([disabled])").filter({ hasNotText: /^(More|Less)$/ }).first().click();
+  await expect(page.getByRole("button", { name: "Commit to this" })).toHaveCount(0);
+  await dismiss(page);
+  await expect(page.getByRole("heading", { name: "What will you do?" })).toBeVisible();
 });

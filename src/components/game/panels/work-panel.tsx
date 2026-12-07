@@ -3,6 +3,7 @@ import { ActionButton } from "@/components/game/action-button";
 import { DirectionPicker, MajorPicker, Registration, WorkPanel } from "@/components/game/career-forms";
 import { Meter, SectionTitle } from "@/components/ui/meter";
 import { careerView } from "@/features/views";
+import { JumpBar } from "./jump-bar";
 import { cn } from "@/lib/utils";
 import { getGame } from "@/server/game-service";
 
@@ -21,10 +22,18 @@ export async function WorkSchoolPanel({ saveId }: { saveId: string }) {
 
   return (
     <div className="space-y-8">
+      <JumpBar
+        items={[
+          ...(v.jobs.length ? [{ id: "work", label: "Work" }] : []),
+          ...(edu ? [{ id: "education", label: "Classes" }] : []),
+          { id: "opportunities", label: "Jobs" },
+          ...(v.applications.length ? [{ id: "applications", label: "Applications" }] : []),
+        ]}
+      />
       <DirectionPicker current={v.direction} note={v.direction?.note ?? null} options={v.directions} />
 
       {v.jobs.length > 0 && (
-        <section id="work" aria-labelledby="work-h" className="scroll-mt-24 space-y-10">
+        <section id="work" aria-labelledby="work-h" className="scroll-mt-36 space-y-10">
           <SectionTitle id="work-h">Work</SectionTitle>
           {v.jobs.map((j) => (
             <article key={j.id} className="space-y-5">
@@ -112,11 +121,11 @@ export async function WorkSchoolPanel({ saveId }: { saveId: string }) {
       )}
 
       {edu && (
-        <section id="education" aria-labelledby="edu-h" className="scroll-mt-24 space-y-4">
+        <section id="education" aria-labelledby="edu-h" className="scroll-mt-36 space-y-4">
           <SectionTitle id="edu-h" aside={<span className="text-[12.5px] text-muted">{edu.termLabel}</span>}>
             {edu.institution}
           </SectionTitle>
-          <dl className="grid grid-cols-3 gap-2 rounded-2xl bg-surface px-3 py-3 text-center">
+          <dl className="grid grid-cols-3 gap-2 card px-3 py-3 text-center">
             {[
               ["GPA", edu.gpa === null ? "–" : edu.gpa.toFixed(2)],
               ["Credits", `${edu.credits}/${edu.creditsNeeded}`],
@@ -134,25 +143,36 @@ export async function WorkSchoolPanel({ saveId }: { saveId: string }) {
           {edu.enrollments.length > 0 && (
             <div>
               <p className="eyebrow mb-1 px-1">This term</p>
-              <ul className="divide-y divide-line rounded-2xl bg-surface px-4">
+              <ul className="divide-y divide-line card px-4">
                 {edu.enrollments.map((e) => (
                   <li key={e.id} className="flex items-center gap-3 py-2.5">
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[14.5px] font-medium leading-snug">
-                        <span className="text-[12px] font-normal text-muted">{e.code}</span> {e.title}
+                      <span className="block text-[15px] font-bold leading-snug">
+                        <span className="mr-1 rounded-md bg-study-soft px-1.5 text-[11.5px] font-extrabold text-study">{e.code}</span>
+                        {e.title}
                       </span>
-                      <span className="block text-[12.5px] text-muted">
-                        {e.schedule} · coursework {e.coursework}%{e.attendance !== null && ` · attended ${e.attendance}%`}
+                      <span className="mt-0.5 block text-[12.5px] font-semibold text-muted">
+                        {e.schedule}, coursework {e.coursework}%{e.attendance !== null && `, attended ${e.attendance}%`}
                       </span>
                     </span>
-                    <span className="shrink-0 text-right">
-                      <span className="block text-[15px] font-semibold tabular-nums">{e.letter ?? e.mastery}</span>
-                      <span className="block text-[11px] text-muted">{e.letter ? "Grade" : "Understanding"}</span>
-                    </span>
+                    {e.letter ? (
+                      <span className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-outline bg-money font-hand text-[18px] font-bold text-[#2b2140]" aria-label={`Grade ${e.letter}`}>
+                        {e.letter}
+                      </span>
+                    ) : (
+                      // How well you know the material, as a ring that fills up: exams test this.
+                      <span className="relative size-11 shrink-0" role="meter" aria-label={`Understanding of ${e.code}`} aria-valuenow={e.mastery} aria-valuemin={0} aria-valuemax={100}>
+                        <svg viewBox="0 0 44 44" className="size-full -rotate-90" aria-hidden>
+                          <circle cx="22" cy="22" r="18" fill="var(--surface)" stroke="var(--sunken)" strokeWidth="6" />
+                          <circle cx="22" cy="22" r="18" fill="none" stroke="var(--life-study)" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${(Math.max(0, Math.min(100, e.mastery)) / 100) * 113.1} 113.1`} className="transition-[stroke-dasharray] duration-700" />
+                        </svg>
+                        <span aria-hidden className="absolute inset-0 flex items-center justify-center text-[12.5px] font-extrabold tabular-nums">{e.mastery}</span>
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>
-              <p className="mt-1.5 px-1 text-[12.5px] text-muted">Exams test understanding. Coursework is due every other Friday.</p>
+              <p className="mt-1.5 px-1 text-[12.5px] text-muted">The ring shows how well you know each course. Exams test it, and coursework is due every other Friday.</p>
             </div>
           )}
 
@@ -163,12 +183,12 @@ export async function WorkSchoolPanel({ saveId }: { saveId: string }) {
           )}
 
           {(edu.canChangeMajor || edu.transcript.length > 0) && (
-            <div className="divide-y divide-line rounded-2xl bg-surface px-4">
+            <div className="divide-y divide-line card px-4">
               {edu.canChangeMajor && (
                 <details className="group py-1">
                   <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-[15px] font-medium [&::-webkit-details-marker]:hidden">
                     <span>
-                      Major <span className="font-normal text-muted">· {edu.major ?? "Undeclared"}</span>
+                      Major: <span className="font-normal text-muted">{edu.major ?? "Undeclared"}</span>
                     </span>
                     <span className="flex items-center gap-1 text-[14px] font-normal text-accent">
                       {edu.majorKey ? "Change" : "Declare"}
@@ -203,7 +223,7 @@ export async function WorkSchoolPanel({ saveId }: { saveId: string }) {
         </section>
       )}
 
-      <section id="opportunities" aria-labelledby="opp-h" className="scroll-mt-24">
+      <section id="opportunities" aria-labelledby="opp-h" className="scroll-mt-36">
         <SectionTitle id="opp-h">Opportunities</SectionTitle>
         {/* What you can act on now leads; everything you can't apply for yet waits behind one tap. */}
         {now.length === 0 ? (
@@ -223,14 +243,14 @@ export async function WorkSchoolPanel({ saveId }: { saveId: string }) {
       </section>
 
       {v.applications.length > 0 && (
-        <section id="applications" aria-labelledby="apps-h" className="scroll-mt-24">
+        <section id="applications" aria-labelledby="apps-h" className="scroll-mt-36">
           <SectionTitle id="apps-h">Applications</SectionTitle>
-          <ul className="divide-y divide-line rounded-2xl bg-surface px-4">
+          <ul className="divide-y divide-line card px-4">
             {v.applications.map((a) => (
               <li key={a.id} className="py-2.5 text-[14px]">
                 <span className="flex items-baseline justify-between gap-3">
                   <span className="min-w-0 truncate font-medium">
-                    {a.title} <span className="font-normal text-muted">· {a.org}</span>
+                    {a.title} <span className="font-normal text-muted">at {a.org}</span>
                   </span>
                   <span className="shrink-0 text-[12.5px] text-muted">{APP_STATUS[a.status] ?? a.status}</span>
                 </span>
@@ -242,7 +262,7 @@ export async function WorkSchoolPanel({ saveId }: { saveId: string }) {
       )}
 
       {(v.history.length > 0 || v.clubs.active.length > 0) && (
-        <details className="group rounded-2xl bg-surface px-4">
+        <details className="group card px-4">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-[15px] font-medium [&::-webkit-details-marker]:hidden">
             Clubs and past roles
             <span className="text-muted transition-transform group-open:rotate-90">›</span>
@@ -266,7 +286,7 @@ export async function WorkSchoolPanel({ saveId }: { saveId: string }) {
                 {v.history.map((h) => (
                   <li key={h.id} className="flex flex-wrap justify-between gap-3 py-2 text-[14px]">
                     <span>
-                      {h.title} <span className="text-muted">· {h.org}</span>
+                      {h.title} <span className="text-muted">at {h.org}</span>
                     </span>
                     <span className="text-[12px] text-muted">{h.range}</span>
                   </li>
@@ -285,9 +305,9 @@ type OpportunityView = ReturnType<typeof careerView>["opportunities"][number];
 function Opportunity({ o }: { o: OpportunityView }) {
   const live = o.application && ["submitted", "interviewing", "offered"].includes(o.application.status);
   return (
-    <li className="rounded-2xl bg-surface p-4">
+    <li className="card p-4">
       <p className="text-[12px] text-muted">
-        {KIND[o.kind]}, {o.track} · {o.pay}
+        {KIND[o.kind]}, {o.track}, {o.pay}
       </p>
       <h3 className="mt-0.5 text-[16px] font-semibold leading-snug">
         {o.title} <span className="font-normal text-muted">at {o.org}</span>

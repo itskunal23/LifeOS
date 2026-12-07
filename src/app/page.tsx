@@ -33,7 +33,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
 
       <main className="grid flex-1 content-center items-center gap-5 py-2 md:grid-cols-[1.1fr_1fr] md:gap-14">
         <div>
-          <h1 className="text-[clamp(2.1rem,9vw,4rem)] font-bold leading-[1.04] tracking-[-0.025em]">Start at eighteen. See where life takes you.</h1>
+          <h1 className="text-[clamp(2.1rem,9vw,4rem)] font-hand font-bold leading-[1.04]">Start at eighteen. See where life takes you.</h1>
           <p className="mt-3 max-w-[30rem] text-[17px] leading-snug text-ink-soft md:mt-5 md:text-[19px]">
             Make choices, find your people, chase your luck. Everyone you meet remembers what you did, and anything can happen.
           </p>
@@ -59,22 +59,22 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
         </div>
 
         <figure aria-label="An example decision from the first week" className="mx-auto w-full max-w-[360px]">
-          <div className="rounded-[22px] bg-surface p-3.5 shadow-raised">
+          <div className="card -rotate-1 bg-social-soft p-3.5">
             <div className="flex items-center gap-2.5 px-1">
               <span aria-hidden className="inline-flex size-9 items-center justify-center rounded-full bg-accent text-[13px] font-semibold text-white">
                 AM
               </span>
               <p className="min-w-0 flex-1 text-[13px] leading-tight">
                 <span className="block font-semibold">Ava Mendes, 18</span>
-                <span className="text-muted">Thursday, 11pm · Wexler Hall</span>
+                <span className="text-muted">Thursday, 11pm, Wexler Hall</span>
               </p>
             </div>
-            <div className="mt-2.5 rounded-2xl bg-raised p-3">
-              <p className="text-[16px] font-semibold leading-snug">Theo knocks on your door.</p>
+            <div className="mt-2.5 rounded-2xl border-2 border-outline bg-raised p-3">
+              <p className="font-hand text-[18px] font-bold leading-snug">Theo knocks on your door.</p>
               <p className="mt-1 text-[14px] leading-snug text-ink-soft">He&apos;s failing Calculus and hasn&apos;t told anyone. Will you look at his problem set?</p>
               <div aria-hidden className="mt-3 grid gap-1.5 text-[14px] font-medium">
-                <span className="rounded-xl bg-accent-soft px-3 py-2 text-accent">Stay up and work through it</span>
-                <span className="rounded-xl bg-sunken px-3 py-2 text-ink-soft">Point him to office hours</span>
+                <span className="choice px-3 py-2 font-bold text-ink">Stay up and work through it</span>
+                <span className="choice px-3 py-2 font-bold text-ink">Point him to office hours</span>
               </div>
             </div>
           </div>

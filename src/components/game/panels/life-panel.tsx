@@ -3,13 +3,15 @@ import { ActionButton } from "@/components/game/action-button";
 import { money } from "@/components/game/preview";
 import { TransferForm } from "@/components/game/transfer-form";
 import { Empty, SectionTitle } from "@/components/ui/meter";
-import { lifeView, objective } from "@/features/views";
+import { lifeTitle, lifeView, objective } from "@/features/views";
+import { Avatar } from "@/components/game/dashboard/avatar";
 import { identityView } from "@/features/identity";
 import { countryList } from "@/content/countries";
 import { IdentityEditor } from "@/components/identity/identity-editor";
 import { formatDate } from "@/game-engine/time";
 import { momentsFound } from "@/game-engine/events";
 import { cn } from "@/lib/utils";
+import { JumpBar } from "./jump-bar";
 import { getGame, getHistory, requireUser } from "@/server/game-service";
 import Link from "next/link";
 import { freeTierOver } from "@/game-engine/access";
@@ -21,6 +23,8 @@ const ACCOUNT_LABEL: Record<string, string> = { checking: "Checking", savings: "
 export async function LifePanel({ saveId }: { saveId: string }) {
   const [s, { user }] = await Promise.all([getGame(saveId), requireUser()]);
   const aim = objective(s);
+  const title = lifeTitle(s);
+  const c = s.character;
   const history = await getHistory(s);
   const yearOneDone = freeTierOver(s, await getAccess(user.id));
   const v = lifeView(s, history);
@@ -39,22 +43,40 @@ export async function LifePanel({ saveId }: { saveId: string }) {
         <span>{sk.name}</span>
         <span className="font-mono text-[13px]">{sk.level}</span>
       </div>
-      <div className="mt-1 h-1 rounded-full bg-sunken">
-        <div className="h-full rounded-full bg-accent" style={{ width: `${sk.level}%` }} />
+      <div className="mt-1 h-2.5 overflow-hidden rounded-full border-2 border-outline bg-sunken">
+        <div className="h-full rounded-full bg-study" style={{ width: `${sk.level}%` }} />
       </div>
     </li>
   );
 
   return (
+    <>
+    <JumpBar
+      items={[
+        { id: "goals", label: "Goals" },
+        { id: "story", label: "Story" },
+        { id: "moments", label: "Moments" },
+        { id: "money", label: "Money" },
+        { id: "skills", label: "Skills" },
+      ]}
+    />
     <div className="grid gap-x-14 gap-y-7 @4xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="min-w-0 space-y-7">
-        <section id="goals" aria-labelledby="goals-h" className="scroll-mt-24">
+        {/* Who you've become so far: a title earned from how you've played, and it changes as you do. */}
+        <section aria-label="Your title" className="card flex items-center gap-3 bg-story-soft p-4">
+          <Avatar name={`${c.firstName} ${c.lastName}`} mood={(c.wellbeing + (100 - c.stress)) / 2} className="size-14" />
+          <div className="min-w-0">
+            <p className="font-hand text-[21px] font-bold leading-tight">{title.name}</p>
+            <p className="mt-0.5 text-[13.5px] leading-snug text-ink-soft">{title.line}</p>
+          </div>
+        </section>
+        <section id="goals" aria-labelledby="goals-h" className="scroll-mt-36">
           <SectionTitle id="goals-h">Goals</SectionTitle>
-          <div className="space-y-4 rounded-2xl bg-surface p-4">
+          <div className="space-y-4 card p-4">
           {/* The same aim Today shows, so the two screens never disagree about what you're doing. */}
           <div>
-            <p className="text-[12px] font-semibold uppercase tracking-wide text-muted">Right now</p>
-            <p className="mt-0.5 text-[15px] font-semibold">{aim.title}</p>
+            <p className="text-[13px] font-bold text-muted">Right now</p>
+            <p className="mt-0.5 font-hand text-[17px] font-bold">{aim.title}</p>
             {aim.detail && <p className="text-[13px] leading-snug text-muted">{aim.detail}</p>}
           </div>
           {v.goals.active.length > 0 && (
@@ -66,8 +88,8 @@ export async function LifePanel({ saveId }: { saveId: string }) {
                   <ActionButton action={{ type: "goal", goalKey: g.key, adopt: false }} label="Drop" variant="ghost" quiet className="-mr-2 -mt-1 px-2 py-0.5 text-[12px]" />
                 </div>
                 <p className="text-[12.5px] text-muted">{g.description}</p>
-                <div className="mt-1.5 h-1 rounded-full bg-sunken">
-                  <div className="h-full rounded-full bg-accent" style={{ width: `${Math.round(g.progress.value * 100)}%` }} />
+                <div className="mt-1.5 h-3 overflow-hidden rounded-full border-2 border-outline bg-sunken">
+                  <div className="h-full rounded-full bg-story" style={{ width: `${Math.round(g.progress.value * 100)}%` }} />
                 </div>
                 <p className="mt-0.5 font-mono text-[11px] text-faint">{g.progress.label}</p>
               </li>
@@ -101,7 +123,7 @@ export async function LifePanel({ saveId }: { saveId: string }) {
           </div>
         </section>
 
-        <section aria-labelledby="story-h">
+        <section id="story" aria-labelledby="story-h" className="scroll-mt-36">
           <SectionTitle id="story-h">My Story</SectionTitle>
           {v.timeline.length === 0 ? (
             <Empty>Nothing written yet.</Empty>
@@ -132,7 +154,7 @@ export async function LifePanel({ saveId }: { saveId: string }) {
           )}
         </section>
 
-        <section aria-labelledby="moments-h">
+        <section id="moments" aria-labelledby="moments-h" className="scroll-mt-36">
           <SectionTitle id="moments-h" aside={<span className="font-mono text-[12px] text-muted">{moments.found.length} / {totalMoments}</span>}>
             Moments found
           </SectionTitle>
@@ -163,7 +185,7 @@ export async function LifePanel({ saveId }: { saveId: string }) {
               <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line-strong bg-surface p-5">
                 <p className="max-w-md text-[14.5px] text-ink-soft">Your free first term is complete. Unlock the full game to see where {s.character.firstName}&apos;s life goes next.</p>
                 <Link href={`/unlock?from=/play/${saveId}`} className="btn-steel rounded-lg px-4 py-2.5 text-[14px]">
-                  {user.is_anonymous ? "Save and keep going" : "Keep living this life"}
+                  Keep living this life
                 </Link>
               </div>
             )}
@@ -207,7 +229,7 @@ export async function LifePanel({ saveId }: { saveId: string }) {
           </section>
         )}
 
-        <section id="money" aria-labelledby="money-h" className="scroll-mt-24 space-y-4">
+        <section id="money" aria-labelledby="money-h" className="scroll-mt-36 space-y-4">
           <SectionTitle id="money-h">Money</SectionTitle>
           {/* Cash is what matters day to day; other accounts only show up once they hold something. */}
           <dl className="grid grid-cols-2 gap-5">
@@ -268,7 +290,7 @@ export async function LifePanel({ saveId }: { saveId: string }) {
       </div>
 
       <aside className="space-y-7">
-        <section aria-labelledby="skills-h">
+        <section id="skills" aria-labelledby="skills-h" className="scroll-mt-36">
           <SectionTitle id="skills-h">Skills</SectionTitle>
           <ul className="space-y-3">{skills.slice(0, 4).map(skillRow)}</ul>
           {skills.length > 4 && (
@@ -285,7 +307,7 @@ export async function LifePanel({ saveId }: { saveId: string }) {
         {v.achievements.length > 0 && (
           <section aria-labelledby="ach-h">
             <SectionTitle id="ach-h">Achievements</SectionTitle>
-            <ul className="space-y-3 rounded-2xl bg-surface p-4">
+            <ul className="space-y-3 card p-4">
               {v.achievements.map((a) => (
                 <li key={a.key} className="flex gap-3">
                   <Award aria-hidden className="mt-0.5 size-4 shrink-0 text-caution" />
@@ -299,7 +321,7 @@ export async function LifePanel({ saveId }: { saveId: string }) {
           </section>
         )}
 
-        <details className="group rounded-2xl bg-surface px-4">
+        <details className="group card px-4">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-[15px] font-medium [&::-webkit-details-marker]:hidden">
             Profile and where you&apos;re from
             <span className="text-muted transition-transform group-open:rotate-90">›</span>
@@ -344,11 +366,12 @@ export async function LifePanel({ saveId }: { saveId: string }) {
           </div>
         </details>
 
-        <Link href="/play" className="flex min-h-12 items-center justify-between rounded-2xl bg-surface px-4 text-[15px] font-medium text-accent">
+        <Link href="/play" className="flex min-h-12 items-center justify-between card px-4 text-[15px] font-medium text-accent">
           Your other lives
           <Layers aria-hidden className="size-[18px]" />
         </Link>
       </aside>
     </div>
+    </>
   );
 }

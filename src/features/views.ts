@@ -167,6 +167,8 @@ export interface AttentionItem {
 export interface Objective {
   title: string;
   detail: string;
+  /** Checkpoints toward it. The first is already ticked, so the bar never starts at zero. */
+  steps?: { label: string; done: boolean }[];
 }
 
 export function objective(s: GameState): Objective {
@@ -181,7 +183,20 @@ export function objective(s: GameState): Objective {
   }
   if (job?.kind === "internship" && job.status === "active") return { title: "Earn a return offer", detail: `Strong interns at ${ORG_BY_KEY[job.orgKey]?.name} are asked back. Performance ${Math.round(job.performance)}/100. Aim for 66+.` };
   if (edu) {
-    if (edu.termsCompleted === 0) return { title: "Get through your first term", detail: "Go to lectures, keep up with coursework, and find your people." };
+    if (edu.termsCompleted === 0) {
+      const enrolled = activeEnrollments(s);
+      return {
+        title: "Get through your first term",
+        detail: "Go to lectures, keep up with coursework, and find your people.",
+        steps: [
+          { label: "Move in", done: true },
+          { label: "Go to a lecture", done: enrolled.some((e) => e.sessionsAttended > 0) },
+          { label: "Start your coursework", done: enrolled.some((e) => e.assignmentProgress > 0 || e.assignmentScores.length > 0) },
+          { label: "Make a friend", done: s.relationships.some((r) => r.metDay != null && r.closeness >= 35) },
+          { label: "Sit your finals", done: enrolled.some((e) => e.examScore !== null) },
+        ],
+      };
+    }
     if (!edu.majorKey && edu.termsCompleted >= 2) return { title: "Declare a major", detail: "It decides which courses you need to graduate." };
     if (t.season === "spring" && (t.week ?? 99) <= 10 && !s.careers.some((c) => c.kind === "internship" && c.status === "pending"))
       return { title: "Line up a summer internship", detail: "Applications are open until week 11 of spring term." };
@@ -1056,7 +1071,7 @@ export function termEndView(s: GameState): TermEndView {
   const shareText = [
     `${s.character.firstName}'s first term in LifeOS: ${title.name}.`,
     title.line,
-    g !== null ? `GPA ${g.toFixed(2)} · ${friends} real friend${friends === 1 ? "" : "s"} · ${m.found.length} moments found${m.count.legendary ? ` (${m.count.legendary} legendary!)` : ""}` : `${friends} real friends · ${m.found.length} moments found`,
+    g !== null ? `GPA ${g.toFixed(2)}, ${friends} real friend${friends === 1 ? "" : "s"}, ${m.found.length} moments found${m.count.legendary ? ` (${m.count.legendary} legendary!)` : ""}` : `${friends} real friends · ${m.found.length} moments found`,
     ...highlights.slice(0, 2).map((h) => `• ${h}`),
   ].join("\n");
   return { title, gpa: g, friends, cashCents: cash(s), topSkill: top, moments: { found: m.found.length, rare: m.count.rare, legendary: m.count.legendary }, highlights, cliffhangers: cliffhangers(s), shareText };

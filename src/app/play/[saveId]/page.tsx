@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Lightbulb } from "lucide-react";
+import { ChevronRight, Lightbulb, MapPin } from "lucide-react";
 import { ActionButton } from "@/components/game/action-button";
 import { Screen, Sheet, SheetLink } from "@/components/game/dashboard/sheet";
 import { TodaySoFar } from "@/components/game/dashboard/life-feed";
@@ -53,7 +53,7 @@ export default async function GamePage({ params, searchParams }: { params: Promi
     // result (the term's last days and the grades) can be read; closing it reveals the panel.
     return (
       <>
-        <TermEndPanel firstName={s.character.firstName} school={universityOf(s).shortName} saveId={saveId} v={termEndView(s)} guest={!!user.is_anonymous} />
+        <TermEndPanel firstName={s.character.firstName} school={universityOf(s).shortName} saveId={saveId} v={termEndView(s)} />
         {sheet === "time" && (
           <Sheet title={SHEET_TITLE.time} closeHref={`/play/${saveId}`} npcNames={npcNames}>
             <p className="text-[15px] text-ink-soft">Your free first term is complete. Close this to see how it went.</p>
@@ -99,7 +99,7 @@ function NextUp({ a, here, hour, saveId, prominent }: { a: AgendaItem; here: str
   // You can head over an hour early, but it isn't "now" until it starts.
   const when = a.state === "now" && hour >= a.hour ? "Now" : `Today, ${a.time}`;
   const button = !a.action ? null : a.action.type === "work" ? (
-    <SheetLink sheet="work" href={sheetHref(saveId, "work", {}, "work")} className="flex min-h-11 items-center rounded-full bg-accent px-4 text-[14.5px] font-semibold text-white">
+    <SheetLink sheet="work" href={sheetHref(saveId, "work", {}, "work")} className="btn-steel flex min-h-11 items-center rounded-full px-4 text-[14.5px]">
       Work
     </SheetLink>
   ) : (
@@ -113,12 +113,12 @@ function NextUp({ a, here, hour, saveId, prominent }: { a: AgendaItem; here: str
     />
   );
   return (
-    <div className={cn("flex items-center gap-3", prominent ? "rounded-2xl bg-surface p-4" : "py-3")}>
+    <div className={cn("flex items-center gap-3", prominent ? "card p-4" : "py-3")}>
       <div className="min-w-0 flex-1">
-        <p className={cn("text-[13px] font-semibold", when === "Now" ? "text-accent" : "text-muted")}>
-          {when} · {a.where}
+        <p className={cn("text-[13px] font-bold", when === "Now" ? "text-accent" : "text-muted")}>
+          {when}, at {a.where}
         </p>
-        <p className={cn("font-semibold leading-snug", prominent ? "text-[17px]" : "text-[15px]")}>{a.title}</p>
+        <p className={cn("font-bold leading-snug", prominent ? "text-[17px]" : "text-[15.5px]")}>{a.title}</p>
       </div>
       {button}
     </div>
@@ -129,24 +129,45 @@ function NextUp({ a, here, hour, saveId, prominent }: { a: AgendaItem; here: str
 function Aim({ v, saveId }: { v: TodayView; saveId: string }) {
   const goal = v.goals[0];
   return (
-    <Link href={sheetHref(saveId, "life", {}, "goals")} className="block rounded-2xl bg-surface px-4 py-3 active:opacity-70" aria-label={`Your goal: ${v.objective.title}`}>
+    <Link href={sheetHref(saveId, "life", {}, "goals")} className="block card bg-story-soft px-4 py-3 active:translate-y-0.5" aria-label={`Your goal: ${v.objective.title}`}>
       <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[12px] font-semibold uppercase tracking-wide text-muted">Your goal</p>
+        <p className="text-[13px] font-bold text-muted">Your goal</p>
         {v.term && <p className="truncate text-[12.5px] text-muted">{v.term.next}</p>}
       </div>
-      <p className="mt-0.5 text-[15.5px] font-semibold leading-snug">{v.objective.title}</p>
+      <p className="mt-0.5 font-hand text-[18px] font-bold leading-snug">{v.objective.title}</p>
+      {v.objective.steps && <Steps steps={v.objective.steps} />}
       {goal && (
         <div className="mt-2">
           <div className="flex items-baseline justify-between gap-3 text-[12.5px]">
             <span className="truncate font-medium text-ink-soft">{goal.name}</span>
             <span className="shrink-0 tabular-nums text-muted">{goal.progress.label}</span>
           </div>
-          <div className="mt-1 h-[5px] overflow-hidden rounded-full bg-sunken" role="meter" aria-label={goal.name} aria-valuenow={Math.round(goal.progress.value * 100)} aria-valuemin={0} aria-valuemax={100}>
-            <div className="h-full rounded-full bg-accent transition-[width] duration-700 ease-out" style={{ width: `${Math.round(goal.progress.value * 100)}%` }} />
+          <div className="mt-1 h-[12px] overflow-hidden rounded-full border-2 border-outline bg-sunken" role="meter" aria-label={goal.name} aria-valuenow={Math.round(goal.progress.value * 100)} aria-valuemin={0} aria-valuemax={100}>
+            <div className="h-full rounded-full bg-story transition-[width] duration-700 ease-out" style={{ width: `${Math.round(goal.progress.value * 100)}%` }} />
           </div>
         </div>
       )}
     </Link>
+  );
+}
+
+/** Checkpoints toward the objective: ticked ones filled in, the next one named. */
+function Steps({ steps }: { steps: { label: string; done: boolean }[] }) {
+  const done = steps.filter((x) => x.done).length;
+  const next = steps.find((x) => !x.done);
+  return (
+    <div className="mt-2">
+      <ol className="flex gap-1.5" aria-label={`${done} of ${steps.length} done`}>
+        {steps.map((x) => (
+          <li key={x.label} title={x.label} className={cn("h-3 flex-1 rounded-full border-2 border-outline", x.done ? "bg-story" : "bg-surface")}>
+            <span className="sr-only">
+              {x.label}: {x.done ? "done" : "not yet"}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {next && <p className="mt-1.5 text-[13px] font-bold text-ink-soft">Next: {next.label.toLowerCase()}</p>}
+    </div>
   );
 }
 
@@ -156,18 +177,18 @@ function Notice({ a }: { a: AttentionItem }) {
     <>
       <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", TONE[a.tone])} />
       <span className="min-w-0 flex-1">
-        <span className="block text-[14.5px] font-semibold">{a.title}</span>
+        <span className="block text-[15px] font-bold">{a.title}</span>
         <span className="block text-[13px] leading-snug text-muted">{a.detail}</span>
       </span>
     </>
   );
   return a.href ? (
-    <Link href={a.href} className="flex gap-3 rounded-2xl bg-surface px-4 py-3 active:opacity-70">
+    <Link href={a.href} className="flex gap-3 card px-4 py-3 active:opacity-70">
       {body}
-      <ChevronRight aria-hidden className="mt-0.5 size-[18px] shrink-0 text-line-strong" />
+      <ChevronRight aria-hidden className="mt-0.5 size-[18px] shrink-0 text-accent" />
     </Link>
   ) : (
-    <div className="flex gap-3 rounded-2xl bg-surface px-4 py-3">{body}</div>
+    <div className="flex gap-3 card-quiet px-4 py-3">{body}</div>
   );
 }
 
@@ -180,14 +201,23 @@ function Today({ s, v, saveId, log }: { s: GameState; v: TodayView; saveId: stri
   const decision = v.decisions[0];
   const next = v.agenda.find((a) => (a.state === "now" || a.state === "upcoming") && a.action);
   const notice = v.attention.find((a) => a.tone === "negative") ?? v.attention.find((a) => a.tone === "caution");
-  const person = v.people.find((p) => p.met && p.options.some((o) => !o.blocked));
-  // With a decision waiting, keep the rest short: the decision is the point.
-  const plan = v.plan.slice(0, decision ? 2 : 4);
-  const empty = !next && !person && plan.length === 0 && !v.opening;
+  // A waiting decision is the one thing on screen; only a class about to start may sit beside it.
+  const person = decision ? undefined : v.people.find((p) => p.met && p.options.some((o) => !o.blocked));
+  const opening = decision ? null : v.opening;
+  // Five rows at most, counting the class, the person and the job: enough to choose from at a glance.
+  const plan = decision ? [] : v.plan.slice(0, Math.max(2, 5 - (next ? 1 : 0) - (person ? 1 : 0) - (opening ? 1 : 0)));
+  const empty = !next && !person && plan.length === 0 && !opening;
 
   return (
     <div className="space-y-4">
-      <p className="px-1 text-[15.5px] leading-snug text-ink-soft">{situation(s)}</p>
+      {/* The narrator: where you are, and what the moment feels like. */}
+      <div className="px-1">
+        <p className="inline-flex items-center gap-1 rounded-full border-2 border-outline bg-surface px-2.5 py-0.5 text-[12.5px] font-bold text-ink">
+          <MapPin aria-hidden className="size-3.5 text-social" strokeWidth={2.6} />
+          {v.header.location.name}
+        </p>
+        <p className="mt-2 font-hand text-[17px] leading-snug text-ink">{situation(s)}</p>
+      </div>
 
       {decision && (
         <section aria-label="Your decision" className="space-y-2">
@@ -198,11 +228,12 @@ function Today({ s, v, saveId, log }: { s: GameState; v: TodayView; saveId: stri
 
       {notice && !decision && <Notice a={notice} />}
 
+      {!(decision && empty) && (
       <section aria-labelledby="do">
-        <h2 id="do" className="mb-1.5 px-1 text-[13px] font-semibold uppercase tracking-wide text-muted">
-          {decision ? "Or right now" : "What will you do?"}
+        <h2 id="do" className="mb-1.5 px-1 font-hand text-[17px] font-bold text-ink">
+          {decision ? "Don't miss" : "What will you do?"}
         </h2>
-        <div className="rounded-2xl bg-surface px-4">
+        <div className="card px-4">
           {empty ? (
             <p className="py-3.5 text-[15px] text-muted">{v.header.hour >= 21 ? "It's late and everything's closed. Press Next day to sleep." : "Nothing on right now. Press Next day, or skip ahead."}</p>
           ) : (
@@ -218,19 +249,20 @@ function Today({ s, v, saveId, log }: { s: GameState; v: TodayView; saveId: stri
                   <ActionButton action={a.action} via={a.via} label={a.label} hint={a.where ? `At ${a.where}` : undefined} preview={a} level={a.level} />
                 </li>
               ))}
-              {v.opening && !decision && (
+              {opening && (
                 <li>
-                  <ActionButton action={{ type: "apply", positionKey: v.opening.key }} label={`Apply: ${v.opening.title}`} description={`${v.opening.org} · ${v.opening.pay}`} />
+                  <ActionButton action={{ type: "apply", positionKey: opening.key }} label={`Apply: ${opening.title}`} description={`${opening.org}, ${opening.pay}`} />
                 </li>
               )}
             </ul>
           )}
         </div>
       </section>
+      )}
 
-      <TodaySoFar entries={log} />
+      {log.length > 0 && <TodaySoFar entries={log} />}
 
-      <Aim v={v} saveId={saveId} />
+      {!decision && <Aim v={v} saveId={saveId} />}
 
       {s.save.day === 0 && !decision && (
         <p className="flex gap-2 px-1 text-[13.5px] leading-snug text-muted">

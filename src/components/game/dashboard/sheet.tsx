@@ -45,11 +45,11 @@ export function Sheet({ title, closeHref, npcNames, children }: { title: string;
       <div className="flex max-h-[90dvh] flex-col">
         <div aria-hidden className="mx-auto mt-2 h-1.5 w-9 rounded-full bg-line-strong" />
         <header className="flex items-center justify-between gap-3 px-5 pb-2 pt-2">
-          <h1 id="sheet-title" data-sheet-title tabIndex={-1} className="text-[22px] font-bold tracking-tight">
+          <h1 id="sheet-title" data-sheet-title tabIndex={-1} className="font-hand text-[24px] font-bold">
             {title}
           </h1>
           <button type="button" onClick={close} className="-mr-1 flex size-11 items-center justify-center rounded-full text-muted hover:text-ink" aria-label={`Close ${title}`}>
-            <span className="flex size-8 items-center justify-center rounded-full bg-sunken">
+            <span className="flex size-8 items-center justify-center rounded-full border-2 border-outline bg-surface text-ink">
               <X aria-hidden className="size-4" strokeWidth={2.5} />
             </span>
           </button>
@@ -65,7 +65,7 @@ export function Sheet({ title, closeHref, npcNames, children }: { title: string;
 export function Screen({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section aria-labelledby="screen-title" className="screen-in @container pt-1">
-      <h1 id="screen-title" className="mb-4 text-[24px] font-bold tracking-tight">
+      <h1 id="screen-title" className="mb-4 font-hand text-[30px] font-bold leading-none">
         {title}
       </h1>
       {children}
@@ -83,10 +83,10 @@ export function TabLoading() {
   if (!opening) return null;
   return (
     <div aria-busy="true" aria-label="Loading" className="absolute inset-0 z-10 bg-bg px-4 pt-1">
-      {opening.title && <p className="mb-4 text-[24px] font-bold tracking-tight">{opening.title}</p>}
+      {opening.title && <p className="mb-4 font-hand text-[30px] font-bold leading-none">{opening.title}</p>}
       <div className="space-y-3">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="h-16 animate-pulse rounded-2xl bg-surface" style={{ animationDelay: `${i * 90}ms` }} />
+          <div key={i} className="h-16 animate-pulse card" style={{ animationDelay: `${i * 90}ms` }} />
         ))}
       </div>
     </div>

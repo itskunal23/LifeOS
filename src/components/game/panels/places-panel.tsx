@@ -26,15 +26,15 @@ export async function PlacesPanel({ saveId, at }: { saveId: string; at: string |
   return (
     <div className="flex flex-col gap-8">
       <nav aria-labelledby="elsewhere" className="order-last space-y-3">
-        <h2 id="elsewhere" className="px-1 text-[13px] font-semibold uppercase tracking-wide text-muted">
+        <h2 id="elsewhere" className="px-1 font-hand text-[17px] font-bold text-ink">
           Worth going now
         </h2>
-        <ul className="divide-y divide-line rounded-2xl bg-surface px-4">
+        <ul className="divide-y divide-line card px-4">
           {picks.map((l) => (
             <PlaceLink key={l.key} l={l} saveId={saveId} selected={sel?.key === l.key} />
           ))}
         </ul>
-        <details className="group rounded-2xl bg-surface px-4">
+        <details className="group card px-4">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-[15px] font-medium [&::-webkit-details-marker]:hidden">
             All of {v.city.name}
             <span className="text-muted transition-transform group-open:rotate-90">›</span>
@@ -60,7 +60,7 @@ export async function PlacesPanel({ saveId, at }: { saveId: string; at: string |
         <article className="min-w-0 space-y-6">
           <header>
             <p className="eyebrow">
-              {[sel.here ? "You're here" : sel.kind, ...(/always/i.test(sel.hours) ? [] : [sel.open ? "open now" : "closed now", sel.hours])].join(" · ")}
+              {[sel.here ? "You're here" : sel.kind, ...(/always/i.test(sel.hours) ? [] : [sel.open ? "open now" : "closed now", sel.hours])].join(", ")}
             </p>
             <h2 className="mt-1 text-[22px] font-bold leading-tight tracking-tight">{sel.name}</h2>
             <ClampedText text={sel.description} lines={3} className="mt-1.5 text-[15px] leading-snug text-ink-soft" />
@@ -75,7 +75,7 @@ export async function PlacesPanel({ saveId, at }: { saveId: string; at: string |
             {sel.activities.length === 0 ? (
               <Empty>{sel.purpose}</Empty>
             ) : (
-              <div className="divide-y divide-line rounded-2xl bg-surface px-4">
+              <div className="divide-y divide-line card px-4">
                 {sel.activities.slice(0, 4).map((a) => (
                   <Activity key={`${a.key}-${a.targetId ?? ""}`} a={a} here={sel.here} />
                 ))}

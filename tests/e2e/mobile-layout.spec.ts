@@ -51,7 +51,7 @@ for (const scheme of ["light", "dark"] as const) {
       await fitsOneScreen(page, "Who are you?");
       await page.getByLabel("First name").fill("Ines");
       await page.getByLabel("Last name").fill("Okoro");
-      await page.getByRole("button", { name: "Continue" }).click();
+      await page.getByRole("button", { name: "Customise" }).click();
       await expect(page.getByRole("heading", { name: "What interests you?" })).toBeVisible();
       await fitsOneScreen(page, "What interests you?");
       await noHorizontalOverflow(page);
