@@ -28,8 +28,8 @@ export function Avatar({ initials, className, muted }: { initials: string; class
 
 export function SectionTitle({ children, aside, id }: { children: React.ReactNode; aside?: React.ReactNode; id?: string }) {
   return (
-    <div className="mb-2 flex items-baseline justify-between gap-4 border-b border-line pb-2">
-      <h2 id={id} className="font-display text-[15px] font-semibold text-ink">
+    <div className="mb-1.5 flex items-baseline justify-between gap-4 px-1">
+      <h2 id={id} className="text-[13px] font-semibold uppercase tracking-wide text-muted">
         {children}
       </h2>
       {aside}
@@ -38,5 +38,5 @@ export function SectionTitle({ children, aside, id }: { children: React.ReactNod
 }
 
 export function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="py-6 text-[14px] text-muted">{children}</p>;
+  return <p className="px-1 py-2 text-[14px] text-muted">{children}</p>;
 }

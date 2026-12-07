@@ -13,7 +13,7 @@ import { TimeControls } from "@/components/game/time-controls";
 import { TermEndPanel } from "@/components/game/year-end";
 import { NPC_BY_KEY } from "@/content/npcs";
 import { universityOf } from "@/content/universities";
-import { feedView, situation, termEndView, todayView, type AgendaItem, type AttentionItem, type TodayView } from "@/features/views";
+import { feedView, situation, termEndView, todayView, type AgendaItem, type AttentionItem, type FeedEntry, type TodayView } from "@/features/views";
 import { freeTierOver } from "@/game-engine/access";
 import type { EventView } from "@/game-engine/events";
 import { formatDate } from "@/game-engine/time";
@@ -69,8 +69,8 @@ export default async function GamePage({ params, searchParams }: { params: Promi
 
   return (
     <>
-      <Today s={s} v={v} saveId={saveId} />
-      {today && today.entries.length > 0 && <TodaySoFar entries={today.entries} />}
+      {/* On move-in morning the log only holds the setup itself, so there's nothing to look back on yet. */}
+      <Today s={s} v={v} saveId={saveId} log={today && (s.save.day > 0 || s.save.hour > 8) ? today.entries : []} />
       {sheet === "time" && (
         <Sheet title={SHEET_TITLE.time} closeHref={`/play/${saveId}`} npcNames={npcNames}>
           <TimeControls routines={v.routines} blockedReason={v.skipBlockedReason} hour={v.header.hour} />
@@ -94,23 +94,31 @@ function Decision({ s, d }: { s: GameState; d: EventView }) {
 }
 
 /** The next thing on today's schedule, with the one button that gets you there. */
-function NextUp({ a, here, saveId, prominent }: { a: AgendaItem; here: string; saveId: string; prominent?: boolean }) {
+function NextUp({ a, here, hour, saveId, prominent }: { a: AgendaItem; here: string; hour: number; saveId: string; prominent?: boolean }) {
   const away = a.whereKey && a.whereKey !== here;
+  // You can head over an hour early, but it isn't "now" until it starts.
+  const when = a.state === "now" && hour >= a.hour ? "Now" : `Today, ${a.time}`;
   const button = !a.action ? null : a.action.type === "work" ? (
     <SheetLink sheet="work" href={sheetHref(saveId, "work", {}, "work")} className="flex min-h-11 items-center rounded-full bg-accent px-4 text-[14.5px] font-semibold text-white">
       Work
     </SheetLink>
-  ) : away ? (
-    <ActionButton action={{ type: "travel", to: a.whereKey }} label={`Go to ${a.where}`} variant={prominent ? "primary" : "pill"} quiet className={prominent ? "min-h-11 rounded-full" : "min-h-11"} />
   ) : (
-    <ActionButton action={{ type: "activity", key: a.action.key, targetId: a.action.targetId }} label={a.action.key === "lecture" ? "Attend" : "Go"} variant={prominent ? "primary" : "pill"} className={prominent ? "min-h-11 rounded-full px-5" : "min-h-11"} />
+    // One tap: off you go, and you're there for it. Arriving early just means waiting for it to start.
+    <ActionButton
+      action={{ type: "activity", key: a.action.key, targetId: a.action.targetId }}
+      via={away ? a.whereKey : null}
+      label={a.action.key === "lecture" ? "Attend" : "Go"}
+      variant={prominent ? "primary" : "pill"}
+      className={prominent ? "min-h-11 shrink-0 rounded-full px-5" : "min-h-11 shrink-0"}
+    />
   );
   return (
-    <div className={cn("flex items-center gap-3", prominent ? "rounded-2xl bg-surface p-4" : "py-1")}>
+    <div className={cn("flex items-center gap-3", prominent ? "rounded-2xl bg-surface p-4" : "py-3")}>
       <div className="min-w-0 flex-1">
-        <p className={cn("text-[13px] font-semibold", a.state === "now" ? "text-accent" : "text-muted")}>{a.state === "now" ? "Now" : `Next, ${a.time}`}</p>
-        <p className={cn("truncate font-semibold", prominent ? "text-[18px]" : "text-[15px]")}>{a.title}</p>
-        <p className="truncate text-[13px] text-muted">{a.where}</p>
+        <p className={cn("text-[13px] font-semibold", when === "Now" ? "text-accent" : "text-muted")}>
+          {when} · {a.where}
+        </p>
+        <p className={cn("font-semibold leading-snug", prominent ? "text-[17px]" : "text-[15px]")}>{a.title}</p>
       </div>
       {button}
     </div>
@@ -164,63 +172,70 @@ function Notice({ a }: { a: AttentionItem }) {
 }
 
 /**
- * Today answers four questions on one phone screen: where am I, what's happening, what can I
- * do, and why it matters. One main decision, at most three quick actions, nothing else.
+ * Today is the whole game: what's happening, what you could do (wherever it is, one tap each),
+ * and how the day has gone so far. Nothing to go looking for.
  */
-function Today({ s, v, saveId }: { s: GameState; v: TodayView; saveId: string }) {
+function Today({ s, v, saveId, log }: { s: GameState; v: TodayView; saveId: string; log: FeedEntry[] }) {
   const here = v.header.location.key;
   const decision = v.decisions[0];
   const next = v.agenda.find((a) => (a.state === "now" || a.state === "upcoming") && a.action);
   const notice = v.attention.find((a) => a.tone === "negative") ?? v.attention.find((a) => a.tone === "caution");
-  const person = v.people.find((p) => p.met && p.options.some((o) => !o.blocked)) ?? v.people.find((p) => p.options.some((o) => !o.blocked));
-  const quick = v.suggestions.filter((a) => a.here || !next || a.locationKey !== next.whereKey).slice(0, person ? 2 : 3);
+  const person = v.people.find((p) => p.met && p.options.some((o) => !o.blocked));
+  // With a decision waiting, keep the rest short: the decision is the point.
+  const plan = v.plan.slice(0, decision ? 2 : 4);
+  const empty = !next && !person && plan.length === 0 && !v.opening;
 
   return (
     <div className="space-y-4">
-      <p className="text-[15.5px] leading-snug text-ink-soft">{situation(s)}</p>
+      <p className="px-1 text-[15.5px] leading-snug text-ink-soft">{situation(s)}</p>
 
-      <Aim v={v} saveId={saveId} />
-
-      {decision ? (
+      {decision && (
         <section aria-label="Your decision" className="space-y-2">
           <Decision s={s} d={decision} />
           {v.decisions.length > 1 && <p className="px-1 text-[13px] text-muted">{v.decisions.length - 1} more waiting after this one.</p>}
         </section>
-      ) : next ? (
-        <NextUp a={next} here={here} saveId={saveId} prominent />
-      ) : null}
+      )}
 
       {notice && !decision && <Notice a={notice} />}
 
       <section aria-labelledby="do">
         <h2 id="do" className="mb-1.5 px-1 text-[13px] font-semibold uppercase tracking-wide text-muted">
-          {decision || next ? "Or right now" : "What will you do?"}
+          {decision ? "Or right now" : "What will you do?"}
         </h2>
         <div className="rounded-2xl bg-surface px-4">
-          {decision && next && <NextUp a={next} here={here} saveId={saveId} />}
-          {quick.length === 0 && !person ? (
-            <p className="py-3.5 text-[15px] text-muted">{v.header.hour >= 21 ? "It's late and most places are closed. Press Next day to sleep." : "Nothing's open here right now. Try Explore."}</p>
+          {empty ? (
+            <p className="py-3.5 text-[15px] text-muted">{v.header.hour >= 21 ? "It's late and everything's closed. Press Next day to sleep." : "Nothing on right now. Press Next day, or skip ahead."}</p>
           ) : (
             <ul className="divide-y divide-line">
+              {next && (
+                <li>
+                  <NextUp a={next} here={here} hour={v.header.hour} saveId={saveId} />
+                </li>
+              )}
               {person && <PersonRow person={person} saveId={saveId} />}
-              {quick.map((a) => (
-                <li key={`${a.key}-${a.targetId ?? ""}-${a.locationKey}`}>
-                  {a.here ? (
-                    <ActionButton action={{ type: "activity", key: a.key, targetId: a.targetId }} label={a.label} preview={a} level={a.level} blocked={a.blocked} />
-                  ) : (
-                    <ActionButton action={{ type: "travel", to: a.locationKey }} label={`Go to ${a.locationName}`} hint={`to ${a.label.toLowerCase()}`} quiet />
-                  )}
+              {plan.map((a) => (
+                <li key={a.id}>
+                  <ActionButton action={a.action} via={a.via} label={a.label} hint={a.where ? `At ${a.where}` : undefined} preview={a} level={a.level} />
                 </li>
               ))}
+              {v.opening && !decision && (
+                <li>
+                  <ActionButton action={{ type: "apply", positionKey: v.opening.key }} label={`Apply: ${v.opening.title}`} description={`${v.opening.org} · ${v.opening.pay}`} />
+                </li>
+              )}
             </ul>
           )}
         </div>
       </section>
 
+      <TodaySoFar entries={log} />
+
+      <Aim v={v} saveId={saveId} />
+
       {s.save.day === 0 && !decision && (
         <p className="flex gap-2 px-1 text-[13.5px] leading-snug text-muted">
           <Lightbulb aria-hidden className="mt-0.5 size-4 shrink-0 text-caution" />
-          Everything costs time and energy. When you&apos;re done for the day, press Next day.
+          Tap what you want to do and the game takes you there. When you&apos;re done for the day, press Next day.
         </p>
       )}
     </div>

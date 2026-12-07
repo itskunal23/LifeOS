@@ -20,25 +20,22 @@ export default async function GameLayout({ children, params }: { children: React
   const guest = !!user.is_anonymous;
   const yearOver = freeTierOver(state, await getAccess(user.id));
   const h = headerView(state);
-  const initials = `${state.character.firstName[0] ?? ""}${state.character.lastName[0] ?? ""}`;
-  const npcNames = Object.fromEntries(state.npcs.map((n) => [n.id, n.firstName]));
+    const npcNames = Object.fromEntries(state.npcs.map((n) => [n.id, n.firstName]));
 
   return (
     <GameProvider saveId={saveId}>
       <div className="min-h-dvh bg-surface">
         <div className="mx-auto flex min-h-dvh max-w-[460px] flex-col bg-bg md:border-x md:border-line">
-          <header className="px-4 pt-[max(0.75rem,env(safe-area-inset-top))]">
-            <div className="flex items-center gap-3">
-              <span aria-hidden className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-[15px] font-semibold text-white">
-                {initials}
-              </span>
+          {/* Stays put while you scroll: what you have (time, cash, energy, mood) is always in view. */}
+          <header className="sticky top-0 z-20 border-b border-line bg-bg px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
+            <div className="flex items-center gap-2">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[17px] font-bold leading-tight tracking-tight">
+                <p className="truncate text-[16px] font-bold leading-tight tracking-tight">
                   {greeting(h.hour)}, {h.firstName}
                 </p>
-                <p className="truncate text-[13px] text-muted">
+                <p className="truncate text-[12.5px] text-muted">
                   <span className="sr-only">{h.name}, </span>
-                  {h.age} · {h.dateLabel} · {h.location.name}
+                  {h.age} · {h.dateLabel} · <span className="font-semibold text-ink-soft">{h.timeLabel}</span>
                 </p>
               </div>
               <p className={`text-[16px] font-bold tabular-nums ${h.cashCents < 0 ? "text-negative" : "text-positive"}`} aria-label={`Cash ${money(h.cashCents)}`}>
@@ -56,19 +53,19 @@ export default async function GameLayout({ children, params }: { children: React
               </nav>
             </div>
             {/* Two bars, not three: wellbeing and stress move together, so the player reads them as one mood. */}
-            <div className="mt-2 grid grid-cols-2 gap-4 border-b border-line pb-2.5">
+            <div className="mt-1 grid grid-cols-2 gap-4">
               <StatBar label="Energy" value={h.energy} />
               <StatBar label="Mood" value={(h.wellbeing + (100 - h.stress)) / 2} />
             </div>
           </header>
           {/* Room for the tab bar, and on Today the time bar above it. */}
-          <main className="relative flex-1 px-4 pb-[calc(8.5rem+env(safe-area-inset-bottom))] pt-3">
+          <main className="relative flex-1 px-4 pb-[calc(9rem+env(safe-area-inset-bottom))] pt-4">
             {children}
             <TabLoading />
           </main>
         </div>
       </div>
-      <Dock saveId={saveId} hour={h.hour} timeLabel={h.timeLabel} tomorrow={weekdayName(state.save.day + 1)} unread={h.unreadCount} disabled={yearOver} />
+      <Dock saveId={saveId} hour={h.hour} tomorrow={weekdayName(state.save.day + 1)} unread={h.unreadCount} disabled={yearOver} />
       <ResultPanel npcNames={npcNames} />
       <Juice />
     </GameProvider>

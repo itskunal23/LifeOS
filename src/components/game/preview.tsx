@@ -1,4 +1,4 @@
-import { Clock, Coins, Zap, Sparkles } from "lucide-react";
+import { Banknote, Clock, Dices, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface PreviewData {
@@ -23,11 +23,16 @@ export function money(cents: number, opts: { sign?: boolean; exact?: boolean } =
   return `${sign}$${s}`;
 }
 
+// How sure the outcome is, said the way a person would say it.
+const CERTAINTY: Record<string, string> = { likely: "Usually works", uncertain: "Could go either way", "long shot": "Long shot" };
+
 /** The compact cost line shown under every action: time, energy, money, certainty. */
 export function PreviewMeta({ p, className }: { p: PreviewData; className?: string }) {
   const hrs = p.hours ? formatHours(p.hours) : null;
+  // Every choice says what it costs, even when the answer is nothing.
+  if (!hrs && !p.energy && !p.costCents && !(p.certainty && CERTAINTY[p.certainty])) return <p className={cn("text-[12.5px] text-muted", className)}>No cost</p>;
   return (
-    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11.5px] text-muted", className)}>
+    <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted", className)}>
       {hrs && (
         <span className="inline-flex items-center gap-1">
           <Clock aria-hidden className="size-3" />
@@ -42,14 +47,14 @@ export function PreviewMeta({ p, className }: { p: PreviewData; className?: stri
       ) : null}
       {p.costCents ? (
         <span className="inline-flex items-center gap-1">
-          <Coins aria-hidden className="size-3" />
+          <Banknote aria-hidden className="size-3" />
           {money(p.costCents)}
         </span>
       ) : null}
-      {p.certainty && p.certainty !== "certain" && (
+      {p.certainty && CERTAINTY[p.certainty] && (
         <span className="inline-flex items-center gap-1">
-          <Sparkles aria-hidden className="size-3" />
-          {p.certainty}
+          <Dices aria-hidden className="size-3" />
+          {CERTAINTY[p.certainty]}
         </span>
       )}
     </div>

@@ -65,7 +65,7 @@ export function Sheet({ title, closeHref, npcNames, children }: { title: string;
 export function Screen({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section aria-labelledby="screen-title" className="screen-in @container pt-1">
-      <h1 id="screen-title" className="mb-4 text-[28px] font-bold tracking-tight">
+      <h1 id="screen-title" className="mb-4 text-[24px] font-bold tracking-tight">
         {title}
       </h1>
       {children}
@@ -83,7 +83,7 @@ export function TabLoading() {
   if (!opening) return null;
   return (
     <div aria-busy="true" aria-label="Loading" className="absolute inset-0 z-10 bg-bg px-4 pt-1">
-      {opening.title && <p className="mb-4 text-[28px] font-bold tracking-tight">{opening.title}</p>}
+      {opening.title && <p className="mb-4 text-[24px] font-bold tracking-tight">{opening.title}</p>}
       <div className="space-y-3">
         {[0, 1, 2].map((i) => (
           <div key={i} className="h-16 animate-pulse rounded-2xl bg-surface" style={{ animationDelay: `${i * 90}ms` }} />

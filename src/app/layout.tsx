@@ -5,6 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "LifeOS", template: "%s | LifeOS" },
   description: "A life simulation that starts at eighteen. Make your choices hour by hour and see where your life goes.",
+  appleWebApp: { title: "LifeOS", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

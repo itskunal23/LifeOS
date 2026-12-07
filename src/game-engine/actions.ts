@@ -12,7 +12,7 @@ import { findActivity } from "./activities";
 import { applicationBlocked, apply, doWork, isWorkday, quitCareer, workedToday, workFocus } from "./careers";
 import { endDay, runAutopilot, skipTarget, type Routine } from "./clock";
 import { joinBlocked, joinClub, leaveClub, membership } from "./clubs";
-import { declareMajor, register, validateRegistration } from "./education";
+import { declareMajor, lecturesToday, register, validateRegistration } from "./education";
 import { canAfford, spend, transfer } from "./finance";
 import { interact, interactionOptions, isPresent, messageOptions, sendMessage, type InteractionKey, type MessageIntent } from "./interactions";
 import { playerPost } from "./npcs";
@@ -212,7 +212,12 @@ export function performAction(input: GameState, action: ActionInput, ctx: Engine
       break;
     }
     case "end_day": {
+      // How the day went, said before the night moves the clock on; then what tomorrow holds.
+      const report = dayReport(state);
+      const before = summaryNumbers(state);
       const fired = endDay(tx);
+      tx.changes.push(...diffSummary(before, summaryNumbers(state)).filter((c) => c.kind !== "money"));
+      tx.notes.push(...report, ...skipRecap(state, startDay, fired[0]?.id ?? null));
       headline = "A new day";
       focusEventId = fired[0]?.id ?? null;
       break;
@@ -411,6 +416,16 @@ export function performAction(input: GameState, action: ActionInput, ctx: Engine
  * What happened while you weren't watching, then one reason to keep going. Autopilot runs
  * quietly, so without this a skipped week reads as a blank.
  */
+/** One line on the day that's ending: did you show up for what was on? */
+function dayReport(state: GameState): string[] {
+  const lectures = lecturesToday(state);
+  if (!lectures.length) return [];
+  const went = lectures.filter((l) => l.enrollment.lastAttendedDay === state.save.day).length;
+  if (went === lectures.length) return [`You made it to ${lectures.length === 1 ? "your class" : `all ${lectures.length} classes`} yesterday.`];
+  if (went === 0) return [`You missed ${lectures.length === 1 ? "your class" : `all ${lectures.length} classes`} yesterday.`];
+  return [`You made ${went} of ${lectures.length} classes yesterday.`];
+}
+
 function skipRecap(state: GameState, startDay: number, stoppedFor: string | null): string[] {
   const out: string[] = [];
   const story = state.story.filter((e) => e.day > startDay && e.significance >= 2).slice(-2);

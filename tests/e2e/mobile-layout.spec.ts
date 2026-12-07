@@ -85,7 +85,7 @@ for (const scheme of ["light", "dark"] as const) {
       expect(barBox.y + barBox.height).toBeLessThanOrEqual(phone.height + 1);
 
       // Every tab: no sideways overflow, title visible, tab bar still usable.
-      for (const name of ["Explore", "People", "Career", "My Life"]) {
+      for (const name of ["People", "Career", "My Life"]) {
         await bar.getByRole("link", { name, exact: true }).click();
         await expect(page.getByRole("heading", { level: 1, name })).toBeInViewport();
         await noHorizontalOverflow(page);

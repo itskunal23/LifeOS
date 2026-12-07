@@ -62,10 +62,28 @@ interface CourseOption {
  * Next term's courses: the recommended timetable in one tap, or pick your own. If you do
  * nothing, the recommended courses are registered for you a week into term.
  */
-export function Registration({ options, current, recommended, termLabel }: { options: CourseOption[]; current: string[]; recommended: string[]; termLabel: string }) {
+export function Registration({ options, current, recommended, termLabel, listedBelow }: { options: CourseOption[]; current: string[]; recommended: string[]; termLabel: string; listedBelow: boolean }) {
   const [choosing, setChoosing] = useState(false);
   const name = (k: string) => options.find((o) => o.key === k);
   const shown = current.length ? current : recommended;
+  // Already registered: the courses are listed under "This term", so only offer the change.
+  if (current.length && listedBelow) {
+    return (
+      <div className="rounded-2xl bg-surface px-4 py-3">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[14px] text-muted">Add/drop is open for {termLabel}.</p>
+          <button type="button" aria-expanded={choosing} onClick={() => setChoosing((c) => !c)} className="min-h-11 shrink-0 rounded-full px-3 text-[14px] font-medium text-accent">
+            {choosing ? "Done" : "Change courses"}
+          </button>
+        </div>
+        {choosing && (
+          <div className="mt-1 border-t border-line pt-3">
+            <RegistrationForm options={options} current={current} saved={current} termLabel={termLabel} />
+          </div>
+        )}
+      </div>
+    );
+  }
   const same = current.length === recommended.length && current.every((k) => recommended.includes(k));
   return (
     <div className="rounded-2xl bg-surface p-4">
@@ -79,7 +97,7 @@ export function Registration({ options, current, recommended, termLabel }: { opt
           return (
             <li key={k} className="flex items-baseline gap-2 text-[14px]">
               <span className="w-[68px] shrink-0 text-[12px] text-muted">{o?.code}</span>
-              <span className="min-w-0 flex-1 truncate">{o?.title}</span>
+              <span className="min-w-0 flex-1">{o?.title}</span>
               <span className="shrink-0 text-[12px] text-faint">{o?.schedule}</span>
             </li>
           );

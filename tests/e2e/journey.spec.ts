@@ -74,10 +74,10 @@ test("a new player goes from the landing page to a lived first term", async ({ p
   await dismiss(page);
   await resolveDecisions(page);
 
-  // 13–17. Every tab, then back to Today, with the tab bar always there.
-  await tab(page, "Explore").click();
-  await expect(page.getByRole("heading", { level: 1, name: "Explore" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Worth going now" })).toBeVisible();
+  // 13. Today brings everything to you: what to do, and how the day has gone.
+  await expect(page.getByRole("heading", { name: "Today so far" })).toBeVisible();
+
+  // 14–17. Every tab, then back to Today, with the tab bar always there.
   await tab(page, "People").click();
   await expect(page.getByRole("heading", { level: 1, name: "People" })).toBeVisible();
   await tab(page, "Career").click();

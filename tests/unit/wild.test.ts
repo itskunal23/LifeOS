@@ -189,13 +189,13 @@ describe("momentum and level-ups", () => {
 });
 
 describe("new-life twists", () => {
-  it("give every life a seeded twist, recorded in its story", () => {
+  it("give every life a seeded twist, recorded in its story unless it's an ordinary start", () => {
     const keys = new Set<string>();
     for (let i = 0; i < 60; i++) {
       const { state } = newLife({}, `fortune-${i}`);
       const key = String(state.character.flags.fortune);
       expect(FORTUNE_BY_KEY[key], key).toBeDefined();
-      expect(state.story.some((e) => e.title === FORTUNE_BY_KEY[key]!.title)).toBe(true);
+      expect(state.story.some((e) => e.title === FORTUNE_BY_KEY[key]!.title)).toBe(key !== "ordinary");
       ledgerConsistent(state);
       keys.add(key);
     }

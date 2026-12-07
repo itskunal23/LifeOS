@@ -106,15 +106,14 @@ const ACTIVITIES: ActivityDef[] = [
   {
     key: "study",
     locations: ["penhallow_library", "home", "grindstone"],
-    list: (s, loc) => {
+    list: (s) => {
       if (!currentEducation(s) || termAt(s.save.day).termIndex === null) return [];
-      const eff = loc === "penhallow_library" ? "Focused, the library helps" : loc === "grindstone" ? "Noisy, but caffeinated" : "Comfortable, if distracting";
       return activeEnrollments(s).map((e) => {
         const c = COURSE_BY_KEY[e.courseKey]!;
         return {
           targetId: e.id,
           label: `Study ${c.code}`,
-          description: `${c.title}, coursework ${Math.round(e.assignmentProgress)}%, ${eff}`,
+          description: c.title,
           level: "activity" as const,
           hours: 2,
           energy: 12,

@@ -86,9 +86,9 @@ const orientation: EventDef = {
   once: true,
   expiresIn: 2,
   when: (s) => s.save.day <= 1,
-  title: () => "The night before everything starts",
+  title: () => "Your first day",
   body: () =>
-    "Sunday night, the evening before your first lecture. Wexler Hall is chaos: parents carrying the last boxes, music from three rooms at once, and a flyer under your door for the welcome party at The Lantern. Theo is unpacking a suspicious number of cables. How do you spend your last free evening?",
+    "Wexler Hall is chaos: parents carrying the last boxes, music from three rooms at once, and a flyer under your door for tonight's welcome party at The Lantern. Theo is unpacking a suspicious number of cables. How do you start?",
   npcKey: () => "theo",
   defaultChoice: "readings",
   choices: [

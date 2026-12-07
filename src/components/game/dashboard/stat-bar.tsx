@@ -1,11 +1,11 @@
 import { cn } from "@/lib/utils";
 
-/** A stat as a slim bar: blue when fine, orange when slipping, red when it needs you. */
+/** A stat as a slim bar: green when fine, orange when slipping, red when it needs you. */
 export function StatBar({ label, value, invert }: { label: string; value: number; invert?: boolean }) {
   const v = Math.max(0, Math.min(100, Math.round(value)));
   const bad = invert ? v >= 70 : v < 25;
   const warn = invert ? v >= 50 : v < 45;
-  const tone = bad ? "bg-negative" : warn ? "bg-caution" : "bg-accent";
+  const tone = bad ? "bg-negative" : warn ? "bg-caution" : "bg-positive";
   return (
     <div className="min-w-0">
       <div className="flex items-baseline justify-between text-[11.5px]">

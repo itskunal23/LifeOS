@@ -25,6 +25,8 @@ interface Props {
   className?: string;
   /** show the "Big decision" tag; off where the card around it already says so */
   tagLevel?: boolean;
+  /** a place to travel to first, so one tap gets you there and does it */
+  via?: string | null;
   onDone?: (ok: boolean) => void;
 }
 
@@ -32,11 +34,14 @@ interface Props {
  * Every game action in the UI goes through this button: it shows the preview, asks for
  * confirmation on major and life decisions, and sends only intent to the server.
  */
-export function ActionButton({ action, label, description, preview, level = "activity", blocked, hint, variant = "row", quiet, confirmTitle, confirmBody, className, tagLevel = true, onDone }: Props) {
+export function ActionButton({ action, label, description, preview, level = "activity", blocked, hint, variant = "row", quiet, confirmTitle, confirmBody, className, tagLevel = true, via, onDone }: Props) {
   const { run, pending } = useAct();
   const [confirming, setConfirming] = useState(false);
   const needsConfirm = level === "major" || level === "life";
-  const go = () => run(action, { quiet, onDone });
+  const go = () =>
+    via
+      ? run({ type: "travel", to: via }, { quiet: true, onDone: (ok) => (ok ? run(action, { quiet, onDone }) : onDone?.(false)) })
+      : run(action, { quiet, onDone });
   const onClick = () => (needsConfirm ? setConfirming(true) : go());
   const disabled = !!blocked || pending;
 
@@ -45,8 +50,9 @@ export function ActionButton({ action, label, description, preview, level = "act
   );
 
   if (variant === "row") {
+    // One element per row, dialog included, so list dividers fall between rows and never under the last.
     return (
-      <>
+      <div>
         <button
           type="button"
           onClick={onClick}
@@ -55,17 +61,16 @@ export function ActionButton({ action, label, description, preview, level = "act
           className={cn(
             "group flex min-h-12 w-full items-start gap-4 py-3 text-left transition-[background-color,transform] duration-(--dur-fast) active:scale-[0.98]",
             "disabled:cursor-not-allowed",
-            !blocked && "hover:bg-surface active:bg-sunken",
-            "-mx-3 px-3",
+            !blocked && "active:bg-sunken",
             className,
           )}
         >
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline gap-2">
               <span className={cn("text-[15px] font-medium", blocked ? "text-muted" : "text-ink")}>{label}</span>
-              {hint && <span className="truncate text-[12.5px] text-faint">{hint}</span>}
               {needsConfirm && tagLevel && !blocked && <span className="rounded-sm bg-caution-soft px-1.5 py-px text-[11px] font-medium text-caution">{level === "life" ? "Life decision" : "Big decision"}</span>}
             </div>
+            {hint && <p className="mt-0.5 text-[13px] leading-snug text-muted">{hint}</p>}
             {description && <p className="mt-0.5 text-[13.5px] leading-snug text-muted">{description}</p>}
             {preview && <PreviewMeta p={preview} className="mt-1.5" />}
             {blocked ? (
@@ -86,7 +91,7 @@ export function ActionButton({ action, label, description, preview, level = "act
           </span>
         </button>
         {dialog}
-      </>
+      </div>
     );
   }
 

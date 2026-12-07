@@ -1,7 +1,7 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { motion } from "motion/react";
-import { BookOpen, Briefcase, FastForward, Map as MapIcon, Moon, Sun, Users } from "lucide-react";
+import { BookOpen, Briefcase, FastForward, Moon, Sun, Users } from "lucide-react";
 import { useAct } from "@/components/game/game-context";
 import { useResultStore } from "@/components/game/result-store";
 import { isTab, sheetHref, type SheetKey } from "@/lib/sheets";
@@ -11,7 +11,6 @@ import { SheetLink } from "./sheet";
 interface DockProps {
   saveId: string;
   hour: number;
-  timeLabel: string;
   tomorrow: string;
   unread: number;
   disabled: boolean;
@@ -19,14 +18,13 @@ interface DockProps {
 
 const TABS = [
   { sheet: null, label: "Today", icon: Sun },
-  { sheet: "places", label: "Explore", icon: MapIcon },
   { sheet: "people", label: "People", icon: Users },
   { sheet: "work", label: "Career", icon: Briefcase },
   { sheet: "life", label: "My Life", icon: BookOpen },
 ] as const satisfies readonly { sheet: SheetKey | null; label: string; icon: unknown }[];
 
-/** Always on screen: the five tabs and, on Today, the clock and the button that moves time on. */
-export function Dock({ saveId, hour, timeLabel, tomorrow, unread, disabled }: DockProps) {
+/** Always on screen: the tabs and, on Today, the buttons that move time on. Places come to you on Today, so there is no Explore tab. */
+export function Dock({ saveId, hour, tomorrow, unread, disabled }: DockProps) {
   const param = useSearchParams().get("sheet");
   const opening = useResultStore((s) => s.opening);
   // Light up the tapped tab at once; the content follows.
@@ -36,14 +34,10 @@ export function Dock({ saveId, hour, timeLabel, tomorrow, unread, disabled }: Do
   return (
     <nav aria-label="Game" className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[460px] border-t border-line bg-bg/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl backdrop-saturate-150 md:border-x">
       {onToday && (
-        <div className="flex items-center gap-2 border-b border-line px-4 py-2">
-          <p className="min-w-0 flex-1 truncate text-[14px] text-muted">
-            <span className="font-semibold tabular-nums text-ink">{timeLabel}</span>
-            {hour >= 21 ? " · Getting late" : hour < 12 ? " · Morning" : hour < 17 ? " · Afternoon" : " · Evening"}
-          </p>
-          <SheetLink sheet="time" href={sheetHref(saveId, "time")} scroll={false} className="flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[14px] font-medium text-accent active:bg-accent-soft" aria-label="Skip ahead a week or to the next milestone">
+        <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-1.5">
+          <SheetLink sheet="time" href={sheetHref(saveId, "time")} scroll={false} className="-ml-3 flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[14px] font-medium text-accent active:bg-accent-soft" aria-label="Skip ahead a week or to the next milestone">
             <FastForward aria-hidden className="size-4" />
-            Skip
+            Skip ahead
           </SheetLink>
           <NextDay hour={hour} tomorrow={tomorrow} disabled={disabled} />
         </div>
@@ -84,7 +78,12 @@ function NextDay({ hour, tomorrow, disabled }: { hour: number; tomorrow: string;
       disabled={disabled || pending}
       aria-busy={pending}
       title={hour < 18 ? "Ends today early" : `Sleep until ${tomorrow}`}
-      className="btn-steel flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-[15px] disabled:opacity-60"
+      // Early in the day it's a quiet option, so a new player isn't nudged into skipping their day;
+      // by evening it's the obvious next step.
+      className={cn(
+        "flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-[15px] font-semibold disabled:opacity-60",
+        hour >= 18 ? "btn-steel" : "border border-line-strong text-ink-soft active:bg-sunken",
+      )}
     >
       <Moon aria-hidden className={cn("size-4", pending && "animate-pulse")} strokeWidth={2.5} />
       {pending ? "Sleeping…" : "Next day"}

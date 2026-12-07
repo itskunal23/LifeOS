@@ -176,7 +176,8 @@ export function createNewLife(saveId: string, seed: string, raw: NewLifeInput, c
     significance: 3,
   });
   const fortune = rollFortune(tx);
-  addStory(tx, { category: "life", title: fortune.title, body: fortune.body, significance: fortune.rarity === "common" ? 1 : fortune.rarity === "rare" ? 2 : 3 });
+  // An ordinary start is the absence of a twist, not a moment worth a line in your story.
+  if (fortune.key !== "ordinary") addStory(tx, { category: "life", title: fortune.title, body: fortune.body, significance: fortune.rarity === "common" ? 1 : fortune.rarity === "rare" ? 2 : 3 });
   state.snapshots.push({ id: ctx.newId(), saveId, day: 0, kind: "year_start", data: snapshotData(tx) });
   triggerEvents(tx);
   return state;

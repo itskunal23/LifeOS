@@ -126,7 +126,7 @@ export function personChip(s: GameState, n: Npc): PersonChip {
     fullName: met ? `${n.firstName} ${n.lastName}` : "Someone you haven't met",
     initials: met ? `${n.firstName[0]}${n.lastName[0]}` : "?",
     met,
-    status: met && rel ? STATUS_LABEL[rel.status] : null,
+    status: met && rel ? (rel.roles.includes("roommate") && rel.status === "acquaintance" ? "Roommate" : STATUS_LABEL[rel.status]) : null,
     closeness: Math.round(rel?.closeness ?? 0),
     occupation: met ? n.occupation : NPC_BY_KEY[n.npcKey]?.occupation.split(" (")[0] ?? "",
     roles: rel?.roles ?? [],
@@ -316,6 +316,92 @@ export function suggestions(s: GameState): SuggestedAction[] {
   return [...local, ...away].slice(0, 5);
 }
 
+/** One thing you could do right now, wherever it happens: tapping it takes you there first. */
+export interface PlanItem {
+  id: string;
+  label: string;
+  /** null when it's right here */
+  where: string | null;
+  /** where to travel first, if anywhere */
+  via: string | null;
+  hours: number;
+  energy: number;
+  costCents: number;
+  certainty: string;
+  blocked: string | null;
+  level: ActivityInstance["level"];
+  action: { type: "activity"; key: string; targetId?: string } | { type: "interact"; npcId: string; interaction: "chat" };
+}
+
+const NEARBY_HOURS = 0.5;
+
+/**
+ * The day, brought to you: the best few things to do anywhere close by, ranked, one per kind,
+ * plus someone you know who's nearby. The player never has to go looking.
+ */
+export function dayPlan(s: GameState): PlanItem[] {
+  const here = s.character.locationKey;
+  if (s.save.hour >= 23) return [];
+  const at = (loc: string): GameState => (loc === here ? s : { ...s, character: { ...s.character, locationKey: loc } });
+  const tired = s.character.energy < 35;
+  const best = new Map<string, PlanItem & { rank: number }>();
+  for (const l of visibleLocations(s)) {
+    const away = l.key === here ? 0 : travelHours(here, l.key);
+    if (l.locked || away > NEARBY_HOURS || s.save.hour < l.open[0] || s.save.hour >= l.open[1]) continue;
+    for (const a of activitiesAt(at(l.key), l.key)) {
+      if (a.blocked || a.key === "lecture" || a.key === "club_meeting") continue;
+      let rank = a.priority + away * 4;
+      // Study the course you're furthest behind in, ideally at the library.
+      if (a.key === "study") rank += (s.enrollments.find((e) => e.id === a.targetId)?.assignmentProgress ?? 0) / 100 - (l.key === "penhallow_library" ? 0.5 : 0);
+      if (tired && a.energy < 0) rank -= 5;
+      if (!tired && a.energy < 0) rank += 3;
+      const prev = best.get(a.key);
+      if (prev && prev.rank <= rank) continue;
+      best.set(a.key, {
+        id: `${a.key}-${a.targetId ?? ""}`,
+        label: a.label,
+        where: l.key === here ? null : l.name,
+        via: l.key === here ? null : l.key,
+        hours: a.hours + away,
+        energy: a.energy,
+        costCents: a.costCents + (l.key === here ? 0 : travelCostCents(here, l.key)),
+        certainty: a.certainty,
+        blocked: null,
+        level: a.level,
+        action: { type: "activity", key: a.key, targetId: a.targetId },
+        rank,
+      });
+    }
+  }
+  const items = [...best.values()].sort((a, b) => a.rank - b.rank).slice(0, 4);
+  const openNow = new Set(visibleLocations(s).filter((l) => !l.locked && s.save.hour >= l.open[0] && s.save.hour < l.open[1]).map((l) => l.key));
+  // Someone you know, close by but not here: catching up is one tap too.
+  const friend = s.npcs
+    .filter((n) => hasMet(s, n.id))
+    .map((n) => ({ n, loc: npcLocation(n, s.save.day, s.save.hour), rel: relationshipFor(s, n.id) }))
+    .filter(({ loc }) => loc && loc !== here && travelHours(here, loc) <= NEARBY_HOURS && openNow.has(loc))
+    .sort((a, b) => (b.rel?.closeness ?? 0) - (a.rel?.closeness ?? 0))[0];
+  if (friend?.loc) {
+    const chat = interactionOptions(at(friend.loc), friend.n).find((o) => o.key === "chat" && !o.blocked);
+    if (chat)
+      items.push({
+        id: `chat-${friend.n.id}`,
+        label: `Catch up with ${friend.n.firstName}`,
+        where: LOCATION_BY_KEY[friend.loc]?.name ?? null,
+        via: friend.loc,
+        hours: chat.hours + travelHours(here, friend.loc),
+        energy: chat.energy,
+        costCents: travelCostCents(here, friend.loc),
+        certainty: chat.certainty,
+        blocked: null,
+        level: "activity",
+        action: { type: "interact", npcId: friend.n.id, interaction: "chat" },
+        rank: 0,
+      });
+  }
+  return items.map(({ rank, ...i }) => (void rank, i));
+}
+
 /** "Good morning" etc., by the game's own clock. */
 export function greeting(hour: number): string {
   return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
@@ -331,7 +417,7 @@ export function situation(s: GameState): string {
   const job = primaryCareer(s);
   const parts: string[] = [];
   if (s.save.day === 0) {
-    parts.push(`It's your first day at ${uni}, and nobody here knows you yet.`);
+    parts.push(`It's your first day at ${uni}. Everyone here is new too.`);
     const twist = FORTUNE_BY_KEY[String(s.character.flags.fortune ?? "")];
     if (twist && twist.key !== "ordinary") parts.push(`Twist: ${twist.title.toLowerCase()}.`);
   }
@@ -356,6 +442,9 @@ export interface TodayView {
   attention: AttentionItem[];
   suggestions: SuggestedAction[];
   people: PresentPerson[];
+  plan: PlanItem[];
+  /** A job you could apply for right now, brought to you instead of waiting in Career. */
+  opening: { key: string; title: string; org: string; pay: string } | null;
   routines: typeof ROUTINES;
   canSkip: boolean;
   skipBlockedReason: string | null;
@@ -409,6 +498,12 @@ export function todayView(s: GameState): TodayView {
     attention: attention(s),
     suggestions: suggestions(s),
     people: peopleHere(s),
+    plan: dayPlan(s),
+    opening: (() => {
+      if (s.careers.some((c) => c.status === "active" || c.status === "pending")) return null;
+      const o = careerView(s).opportunities.find((x) => !x.blocked && !x.application && !x.holding);
+      return o ? { key: o.key, title: o.title, org: o.org, pay: o.pay } : null;
+    })(),
     routines: ROUTINES,
     canSkip: !blocking,
     skipBlockedReason: blocking ? `Decide "${blocking.title}" before skipping ahead.` : null,
@@ -515,8 +610,11 @@ export function careerView(s: GameState) {
         letter: e.letter,
         status: e.status,
         termIndex: e.termIndex,
+        // For ordering the week as you'd live it: first day, then earliest hour.
+        sortKey: (c.days[0] ?? 9) * 24 + c.hour,
       };
-    });
+    })
+    .sort((a, b) => a.sortKey - b.sortKey);
   const transcript = s.enrollments
     .filter((e) => e.letter)
     .map((e) => ({ id: e.id, code: COURSE_BY_KEY[e.courseKey]?.code ?? e.courseKey, title: COURSE_BY_KEY[e.courseKey]?.title ?? "", letter: e.letter!, termIndex: e.termIndex }));
@@ -697,7 +795,7 @@ export function connectView(s: GameState, selectedNpcId: string | null) {
       };
     });
   const shareable = s.story
-    .filter((e) => e.significance >= 2 && !s.character.flags[`shared_${e.id}`] && s.save.day - e.day <= 60)
+    .filter((e) => e.day > 0 && e.significance >= 2 && !s.character.flags[`shared_${e.id}`] && s.save.day - e.day <= 60)
     .sort((a, b) => b.day - a.day)
     .slice(0, 3)
     .map((e) => ({ id: e.id, title: e.title, body: e.body }));

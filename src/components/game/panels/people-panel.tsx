@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronLeft, Heart } from "lucide-react";
+import { ChevronLeft, ChevronRight, Heart } from "lucide-react";
 import { ActionButton } from "@/components/game/action-button";
 import { MarkRead } from "@/components/game/mark-read";
 import { Avatar, Empty, Meter, SectionTitle } from "@/components/ui/meter";
@@ -17,26 +17,27 @@ export async function PeoplePanel({ saveId, p }: { saveId: string; p: string | n
   const sel = v.selected;
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-7">
       {!sel && (
       <nav aria-label="People" className="space-y-3">
         {v.people.length === 0 ? (
           <Empty>You haven&apos;t met anyone yet. Go somewhere people are.</Empty>
         ) : (
-          <ul>
+          <ul className="divide-y divide-line rounded-2xl bg-surface px-4">
             {v.people.map((person) => (
               <li key={person.id}>
                 <Link
                   href={sheetHref(saveId, "people", { p: person.id })}
                   replace
-                  className="-mx-3 flex items-center gap-3 rounded-md px-3 py-2 hover:bg-sunken/60"
+                  className="flex min-h-14 items-center gap-3 py-2 active:opacity-60"
                 >
-                  <Avatar initials={person.initials} className="size-8 text-[12.5px]" />
+                  <Avatar initials={person.initials} className="size-9 text-[13px]" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px]">{person.fullName}</span>
-                    <span className="block truncate text-[12px] text-muted">{person.status}</span>
+                    <span className="block truncate text-[15px] font-medium">{person.fullName}</span>
+                    <span className="block truncate text-[13px] text-muted">{person.status}</span>
                   </span>
                   {person.unread > 0 && <span className="size-2 rounded-full bg-accent" aria-label={`${person.unread} unread`} />}
+                  <ChevronRight aria-hidden className="size-[18px] shrink-0 text-line-strong" />
                 </Link>
               </li>
             ))}
@@ -134,7 +135,7 @@ export async function PeoplePanel({ saveId, p }: { saveId: string; p: string | n
           )}
         </article>
       ) : (
-        <div className="min-w-0 space-y-8">
+        <div className="min-w-0 space-y-7">
           {v.shareable.length > 0 && (
             <section aria-labelledby="share">
               <SectionTitle id="share">Share an update</SectionTitle>
@@ -154,7 +155,7 @@ export async function PeoplePanel({ saveId, p }: { saveId: string; p: string | n
           <section aria-labelledby="feed">
             <SectionTitle id="feed">Feed</SectionTitle>
             {v.feed.length === 0 ? (
-              <Empty>Nothing here yet. As people you know get on with their lives, you&apos;ll see it here.</Empty>
+              <Empty>Quiet so far. What the people you know get up to shows up here.</Empty>
             ) : (
               <ol className="divide-y divide-line">
                 {v.feed.map((post) => (

@@ -1,4 +1,4 @@
-import { Check, Minus } from "lucide-react";
+import { Check, Lock, X } from "lucide-react";
 import { ActionButton } from "@/components/game/action-button";
 import { DirectionPicker, MajorPicker, Registration, WorkPanel } from "@/components/game/career-forms";
 import { Meter, SectionTitle } from "@/components/ui/meter";
@@ -14,6 +14,10 @@ export async function WorkSchoolPanel({ saveId }: { saveId: string }) {
   const s = await getGame(saveId);
   const v = careerView(s);
   const edu = v.education;
+  const actionable = (o: OpportunityView) => !o.blocked || o.holding || !!o.application;
+  const open = v.opportunities.filter(actionable);
+  const now = open.slice(0, 3);
+  const rest = [...open.slice(3), ...v.opportunities.filter((o) => !actionable(o))];
 
   return (
     <div className="space-y-8">
@@ -112,9 +116,8 @@ export async function WorkSchoolPanel({ saveId }: { saveId: string }) {
           <SectionTitle id="edu-h" aside={<span className="text-[12.5px] text-muted">{edu.termLabel}</span>}>
             {edu.institution}
           </SectionTitle>
-          <dl className="grid grid-cols-4 gap-2 rounded-2xl bg-surface px-3 py-3 text-center">
+          <dl className="grid grid-cols-3 gap-2 rounded-2xl bg-surface px-3 py-3 text-center">
             {[
-              ["Major", edu.major ?? "Undeclared"],
               ["GPA", edu.gpa === null ? "–" : edu.gpa.toFixed(2)],
               ["Credits", `${edu.credits}/${edu.creditsNeeded}`],
               ["Terms", edu.status === "graduated" ? "Done" : String(edu.termsCompleted)],
@@ -126,7 +129,7 @@ export async function WorkSchoolPanel({ saveId }: { saveId: string }) {
             ))}
           </dl>
 
-          {edu.registration && <Registration options={edu.registration.options} current={edu.registration.current} recommended={edu.registration.recommended} termLabel={`term ${edu.registration.termIndex + 1}`} />}
+          {edu.registration && <Registration options={edu.registration.options} current={edu.registration.current} recommended={edu.registration.recommended} termLabel={`term ${edu.registration.termIndex + 1}`} listedBelow={edu.enrollments.some((e) => e.termIndex === edu.registration!.termIndex)} />}
 
           {edu.enrollments.length > 0 && (
             <div>
@@ -135,7 +138,7 @@ export async function WorkSchoolPanel({ saveId }: { saveId: string }) {
                 {edu.enrollments.map((e) => (
                   <li key={e.id} className="flex items-center gap-3 py-2.5">
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14.5px] font-medium">
+                      <span className="block text-[14.5px] font-medium leading-snug">
                         <span className="text-[12px] font-normal text-muted">{e.code}</span> {e.title}
                       </span>
                       <span className="block text-[12.5px] text-muted">
@@ -144,7 +147,7 @@ export async function WorkSchoolPanel({ saveId }: { saveId: string }) {
                     </span>
                     <span className="shrink-0 text-right">
                       <span className="block text-[15px] font-semibold tabular-nums">{e.letter ?? e.mastery}</span>
-                      <span className="block text-[11px] text-muted">{e.letter ? "grade" : "understanding"}</span>
+                      <span className="block text-[11px] text-muted">{e.letter ? "Grade" : "Understanding"}</span>
                     </span>
                   </li>
                 ))}
@@ -164,8 +167,13 @@ export async function WorkSchoolPanel({ saveId }: { saveId: string }) {
               {edu.canChangeMajor && (
                 <details className="group py-1">
                   <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-[15px] font-medium [&::-webkit-details-marker]:hidden">
-                    {edu.majorKey ? "Change major" : "Declare a major"}
-                    <span className="text-muted transition-transform group-open:rotate-90">›</span>
+                    <span>
+                      Major <span className="font-normal text-muted">· {edu.major ?? "Undeclared"}</span>
+                    </span>
+                    <span className="flex items-center gap-1 text-[14px] font-normal text-accent">
+                      {edu.majorKey ? "Change" : "Declare"}
+                      <span className="transition-transform group-open:rotate-90">›</span>
+                    </span>
                   </summary>
                   <div className="pb-3">
                     <MajorPicker majors={edu.majors} current={edu.majorKey} />
@@ -197,14 +205,19 @@ export async function WorkSchoolPanel({ saveId }: { saveId: string }) {
 
       <section id="opportunities" aria-labelledby="opp-h" className="scroll-mt-24">
         <SectionTitle id="opp-h">Opportunities</SectionTitle>
-        <ul className="space-y-2">{v.opportunities.slice(0, 3).map((o) => <Opportunity key={o.key} o={o} />)}</ul>
-        {v.opportunities.length > 3 && (
+        {/* What you can act on now leads; everything you can't apply for yet waits behind one tap. */}
+        {now.length === 0 ? (
+          <p className="px-1 py-2 text-[14px] text-muted">Nothing you can apply for right now.</p>
+        ) : (
+          <ul className="space-y-2">{now.slice(0, 3).map((o) => <Opportunity key={o.key} o={o} />)}</ul>
+        )}
+        {rest.length > 0 && (
           <details className="group mt-2">
             <summary className="flex min-h-11 cursor-pointer list-none items-center px-1 text-[14.5px] font-medium text-accent [&::-webkit-details-marker]:hidden">
-              <span className="group-open:hidden">{v.opportunities.length - 3} more openings</span>
+              <span className="group-open:hidden">{rest.length} more openings</span>
               <span className="hidden group-open:inline">Fewer openings</span>
             </summary>
-            <ul className="space-y-2">{v.opportunities.slice(3).map((o) => <Opportunity key={o.key} o={o} />)}</ul>
+            <ul className="space-y-2">{rest.map((o) => <Opportunity key={o.key} o={o} />)}</ul>
           </details>
         )}
       </section>
@@ -283,8 +296,9 @@ function Opportunity({ o }: { o: OpportunityView }) {
       {o.checks.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
           {o.checks.map((c) => (
-            <li key={c.label} className={cn("flex items-center gap-1 text-[12.5px]", c.met ? "text-positive" : "text-muted")}>
-              {c.met ? <Check aria-hidden className="size-3" /> : <Minus aria-hidden className="size-3" />}
+            <li key={c.label} className={cn("flex items-center gap-1 text-[12.5px]", c.met ? "text-positive" : "text-caution")}>
+              {c.met ? <Check aria-hidden className="size-3" /> : <X aria-hidden className="size-3" />}
+              <span className="sr-only">{c.met ? "Met: " : "Not yet: "}</span>
               {c.label}
             </li>
           ))}
@@ -296,10 +310,15 @@ function Opportunity({ o }: { o: OpportunityView }) {
         ) : live ? (
           <span className="text-[13.5px] font-medium text-accent">{APP_STATUS[o.application!.status]}</span>
         ) : (
-          <>
-            <ActionButton action={{ type: "apply", positionKey: o.key }} label="Apply" variant="pill" className="min-h-11 px-5" blocked={o.blocked} />
-            {o.blocked && <span className="min-w-0 text-[12.5px] leading-snug text-caution">{o.blocked}</span>}
-          </>
+          o.blocked ? (
+            // A button you can't press is noise: say when it opens instead.
+            <span className="flex min-w-0 items-start gap-1.5 text-[13px] leading-snug text-muted">
+              <Lock aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+              {o.blocked}
+            </span>
+          ) : (
+            <ActionButton action={{ type: "apply", positionKey: o.key }} label="Apply" variant="pill" className="min-h-11 px-5" />
+          )
         )}
       </div>
     </li>

@@ -3,7 +3,7 @@ import { ActionButton } from "@/components/game/action-button";
 import { money } from "@/components/game/preview";
 import { TransferForm } from "@/components/game/transfer-form";
 import { Empty, SectionTitle } from "@/components/ui/meter";
-import { lifeView } from "@/features/views";
+import { lifeView, objective } from "@/features/views";
 import { identityView } from "@/features/identity";
 import { countryList } from "@/content/countries";
 import { IdentityEditor } from "@/components/identity/identity-editor";
@@ -15,13 +15,12 @@ import Link from "next/link";
 import { freeTierOver } from "@/game-engine/access";
 import { getAccess } from "@/server/entitlements";
 
-const CATEGORY_MARK: Record<string, string> = { education: "bg-accent", career: "bg-caution", relationships: "bg-negative", money: "bg-positive", life: "bg-ink-soft", health: "bg-positive" };
 const ACCOUNT_LABEL: Record<string, string> = { checking: "Checking", savings: "Savings", credit: "Credit card", student_loan: "Student loan" };
 
 /** Who you are, your story, goals and money. Rendered inside the "life" sheet. */
 export async function LifePanel({ saveId }: { saveId: string }) {
   const [s, { user }] = await Promise.all([getGame(saveId), requireUser()]);
-  const friends = s.relationships.filter((r) => r.metDay != null && r.closeness >= 20).length;
+  const aim = objective(s);
   const history = await getHistory(s);
   const yearOneDone = freeTierOver(s, await getAccess(user.id));
   const v = lifeView(s, history);
@@ -30,6 +29,7 @@ export async function LifePanel({ saveId }: { saveId: string }) {
   const savings = v.money.accounts.find((a) => a.kind === "savings")?.balanceCents ?? 0;
   const moments = momentsFound(s);
   const totalMoments = moments.total.common + moments.total.rare + moments.total.legendary;
+  const loan = v.money.accounts.filter((a) => a.kind === "student_loan").reduce((sum, a) => sum + Math.min(0, a.balanceCents), 0);
   const debt = v.money.accounts.filter((a) => a.kind === "credit" || a.kind === "student_loan").reduce((sum, a) => sum + Math.min(0, a.balanceCents), 0);
   // Your strongest few skills tell the story; the rest are a tap away.
   const skills = [...v.skills].sort((a, b) => b.level - a.level);
@@ -46,30 +46,19 @@ export async function LifePanel({ saveId }: { saveId: string }) {
   );
 
   return (
-    <div className="grid gap-x-14 gap-y-10 @4xl:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="min-w-0 space-y-10">
-        {/* The headline numbers of a life, then the story; the profile waits at the bottom. */}
-        <dl className="grid grid-cols-3 gap-2 rounded-2xl bg-surface px-3 py-3 text-center">
-          <div>
-            <dt className="text-[11.5px] text-muted">Net worth</dt>
-            <dd className={cn("mt-0.5 text-[16px] font-semibold tabular-nums", v.money.netWorthCents < 0 && "text-negative")}>{money(v.money.netWorthCents)}</dd>
-          </div>
-          <div>
-            <dt className="text-[11.5px] text-muted">Friends</dt>
-            <dd className="mt-0.5 text-[16px] font-semibold tabular-nums">{friends}</dd>
-          </div>
-          <div>
-            <dt className="text-[11.5px] text-muted">Achievements</dt>
-            <dd className="mt-0.5 text-[16px] font-semibold tabular-nums">{v.achievements.length}</dd>
-          </div>
-        </dl>
-
+    <div className="grid gap-x-14 gap-y-7 @4xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="min-w-0 space-y-7">
         <section id="goals" aria-labelledby="goals-h" className="scroll-mt-24">
-          <SectionTitle id="goals-h" aside={<span className="font-mono text-[12px] text-muted">{v.goals.active.length} / {v.goals.max}</span>}>
-            Goals
-          </SectionTitle>
-          {v.goals.active.length === 0 && <p className="text-[13.5px] text-muted">No active goals. Pick one to steer toward.</p>}
-          <ul className="space-y-4">
+          <SectionTitle id="goals-h">Goals</SectionTitle>
+          <div className="space-y-4 rounded-2xl bg-surface p-4">
+          {/* The same aim Today shows, so the two screens never disagree about what you're doing. */}
+          <div>
+            <p className="text-[12px] font-semibold uppercase tracking-wide text-muted">Right now</p>
+            <p className="mt-0.5 text-[15px] font-semibold">{aim.title}</p>
+            {aim.detail && <p className="text-[13px] leading-snug text-muted">{aim.detail}</p>}
+          </div>
+          {v.goals.active.length > 0 && (
+          <ul className="space-y-4 border-t border-line pt-3">
             {v.goals.active.map((g) => (
               <li key={g.key}>
                 <div className="flex items-start justify-between gap-2">
@@ -84,9 +73,13 @@ export async function LifePanel({ saveId }: { saveId: string }) {
               </li>
             ))}
           </ul>
+          )}
           {v.goals.available.length > 0 && v.goals.active.length < v.goals.max && (
-            <details className="mt-4">
-              <summary className="cursor-pointer text-[13px] text-accent">Choose a goal</summary>
+            <details className="group border-t border-line pt-1">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-[14.5px] font-medium text-accent [&::-webkit-details-marker]:hidden">
+                {v.goals.active.length ? "Add a personal goal" : "Pick a personal goal (optional)"}
+                <span className="transition-transform group-open:rotate-90">›</span>
+              </summary>
               <ul className="mt-2 divide-y divide-line">
                 {v.goals.available.map((g) => (
                   <li key={g.key}>
@@ -104,6 +97,38 @@ export async function LifePanel({ saveId }: { saveId: string }) {
                 </li>
               ))}
             </ul>
+          )}
+          </div>
+        </section>
+
+        <section aria-labelledby="story-h">
+          <SectionTitle id="story-h">My Story</SectionTitle>
+          {v.timeline.length === 0 ? (
+            <Empty>Nothing written yet.</Empty>
+          ) : (
+            <ol className="space-y-6">
+              {v.timeline
+                .slice()
+                .reverse()
+                .map((chapter) => (
+                  <li key={chapter.age} className="grid gap-x-6 @md:grid-cols-[72px_minmax(0,1fr)]">
+                    <p className="px-1 text-[13px] font-semibold text-muted @md:text-right">Age {chapter.age}</p>
+                    <ol className="ml-1 mt-2 space-y-4 border-l border-line pl-5 @md:mt-1">
+                      {chapter.entries
+                        .slice()
+                        .reverse()
+                        .map((e) => (
+                          <li key={e.id} className="relative">
+                            <span aria-hidden className={cn("absolute -left-[24.5px] top-2 size-2 rounded-full bg-accent", e.significance >= 3 && "size-2.5 -left-[25.5px]")} />
+                            <p className="text-[12px] text-muted">{e.dateLabel}</p>
+                            <p className={cn("font-semibold leading-snug", e.significance >= 3 ? "text-[17px]" : "text-[15px]")}>{e.title}</p>
+                            {e.body && e.significance >= 2 && <p className="mt-0.5 max-w-prose text-[14px] leading-relaxed text-muted">{e.body}</p>}
+                          </li>
+                        ))}
+                    </ol>
+                  </li>
+                ))}
+            </ol>
           )}
         </section>
 
@@ -129,39 +154,6 @@ export async function LifePanel({ saveId }: { saveId: string }) {
               </li>
             ))}
           </ul>
-        </section>
-
-        <section aria-labelledby="story-h">
-          <SectionTitle id="story-h">My Story</SectionTitle>
-          {v.timeline.length === 0 ? (
-            <Empty>Nothing written yet.</Empty>
-          ) : (
-            <ol className="space-y-10">
-              {v.timeline
-                .slice()
-                .reverse()
-                .map((chapter) => (
-                  <li key={chapter.age} className="grid gap-x-6 @md:grid-cols-[72px_minmax(0,1fr)]">
-                    <p className="font-serif text-[40px] leading-none text-faint @md:text-right" aria-label={`Age ${chapter.age}`}>
-                      {chapter.age}
-                    </p>
-                    <ol className="mt-3 space-y-4 border-l border-line pl-5 @md:mt-1">
-                      {chapter.entries
-                        .slice()
-                        .reverse()
-                        .map((e) => (
-                          <li key={e.id} className="relative">
-                            <span aria-hidden className={cn("absolute -left-[24.5px] top-2 size-2 rounded-full", CATEGORY_MARK[e.category] ?? "bg-faint", e.significance >= 3 && "size-2.5 -left-[25.5px]")} />
-                            <p className="font-mono text-[11px] text-faint">{e.dateLabel}</p>
-                            <p className={cn("font-serif leading-snug", e.significance >= 3 ? "text-[21px]" : "text-[17px]")}>{e.title}</p>
-                            {e.body && e.significance >= 2 && <p className="mt-0.5 max-w-prose text-[14px] leading-relaxed text-muted">{e.body}</p>}
-                          </li>
-                        ))}
-                    </ol>
-                  </li>
-                ))}
-            </ol>
-          )}
         </section>
 
         {v.recaps.length > 0 && (
@@ -215,7 +207,7 @@ export async function LifePanel({ saveId }: { saveId: string }) {
           </section>
         )}
 
-        <section id="money" aria-labelledby="money-h" className="scroll-mt-24 space-y-5">
+        <section id="money" aria-labelledby="money-h" className="scroll-mt-24 space-y-4">
           <SectionTitle id="money-h">Money</SectionTitle>
           {/* Cash is what matters day to day; other accounts only show up once they hold something. */}
           <dl className="grid grid-cols-2 gap-5">
@@ -225,13 +217,21 @@ export async function LifePanel({ saveId }: { saveId: string }) {
             </div>
             {debt < 0 && (
               <div>
-                <dt className="text-[12px] text-muted">You owe</dt>
-                <dd className="font-mono text-[18px] text-negative">{money(-debt)}</dd>
+                <dt className="text-[12px] text-muted">{loan < 0 && loan === debt ? "Student loan" : "You owe"}</dt>
+                <dd className="font-mono text-[18px] text-ink-soft">{money(-debt)}</dd>
               </div>
             )}
           </dl>
-          <details>
-            <summary className="cursor-pointer text-[13px] text-accent">Accounts and transactions</summary>
+          {loan < 0 && (
+            <p className="-mt-2 text-[13px] leading-snug text-muted">
+              Your loan paid for tuition. Almost every student starts out owing money, so a net worth of {money(v.money.netWorthCents)} is normal at this point.
+            </p>
+          )}
+          <details className="group">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-[14.5px] font-medium text-accent [&::-webkit-details-marker]:hidden">
+              Accounts and transactions
+              <span className="transition-transform group-open:rotate-90">›</span>
+            </summary>
             <div className="mt-3 space-y-5">
           <dl className="grid grid-cols-2 gap-5 @md:grid-cols-4">
             {v.money.accounts.filter((a) => a.kind === "checking" || a.balanceCents !== 0).map((a) => (
@@ -265,6 +265,40 @@ export async function LifePanel({ saveId }: { saveId: string }) {
             </div>
           </details>
         </section>
+      </div>
+
+      <aside className="space-y-7">
+        <section aria-labelledby="skills-h">
+          <SectionTitle id="skills-h">Skills</SectionTitle>
+          <ul className="space-y-3">{skills.slice(0, 4).map(skillRow)}</ul>
+          {skills.length > 4 && (
+            <details className="group mt-2">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-[14.5px] font-medium text-accent [&::-webkit-details-marker]:hidden">
+                All skills
+                <span className="transition-transform group-open:rotate-90">›</span>
+              </summary>
+              <ul className="mt-3 space-y-3">{skills.slice(4).map(skillRow)}</ul>
+            </details>
+          )}
+        </section>
+
+        {v.achievements.length > 0 && (
+          <section aria-labelledby="ach-h">
+            <SectionTitle id="ach-h">Achievements</SectionTitle>
+            <ul className="space-y-3 rounded-2xl bg-surface p-4">
+              {v.achievements.map((a) => (
+                <li key={a.key} className="flex gap-3">
+                  <Award aria-hidden className="mt-0.5 size-4 shrink-0 text-caution" />
+                  <div>
+                    <p className="text-[14px] font-medium">{a.name}</p>
+                    <p className="text-[12.5px] text-muted">{a.description}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <details className="group rounded-2xl bg-surface px-4">
           <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-[15px] font-medium [&::-webkit-details-marker]:hidden">
             Profile and where you&apos;re from
@@ -309,38 +343,6 @@ export async function LifePanel({ saveId }: { saveId: string }) {
         </div>
           </div>
         </details>
-      </div>
-
-      <aside className="space-y-12">
-        <section aria-labelledby="skills-h">
-          <SectionTitle id="skills-h">Skills</SectionTitle>
-          <ul className="space-y-3">{skills.slice(0, 4).map(skillRow)}</ul>
-          {skills.length > 4 && (
-            <details className="mt-3">
-              <summary className="cursor-pointer text-[13px] text-accent">All skills</summary>
-              <ul className="mt-3 space-y-3">{skills.slice(4).map(skillRow)}</ul>
-            </details>
-          )}
-        </section>
-
-        <section aria-labelledby="ach-h">
-          <SectionTitle id="ach-h">Achievements</SectionTitle>
-          {v.achievements.length === 0 ? (
-            <Empty>None yet. They come from living, not grinding.</Empty>
-          ) : (
-            <ul className="space-y-3">
-              {v.achievements.map((a) => (
-                <li key={a.key} className="flex gap-3">
-                  <Award aria-hidden className="mt-0.5 size-4 shrink-0 text-caution" />
-                  <div>
-                    <p className="text-[14px] font-medium">{a.name}</p>
-                    <p className="text-[12.5px] text-muted">{a.description}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
 
         <Link href="/play" className="flex min-h-12 items-center justify-between rounded-2xl bg-surface px-4 text-[15px] font-medium text-accent">
           Your other lives

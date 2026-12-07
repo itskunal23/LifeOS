@@ -60,7 +60,7 @@ export async function PlacesPanel({ saveId, at }: { saveId: string; at: string |
         <article className="min-w-0 space-y-6">
           <header>
             <p className="eyebrow">
-              {sel.here ? "You're here" : sel.kind}, {sel.open ? "open now" : "closed now"}, {sel.hours}
+              {[sel.here ? "You're here" : sel.kind, ...(/always/i.test(sel.hours) ? [] : [sel.open ? "open now" : "closed now", sel.hours])].join(" · ")}
             </p>
             <h2 className="mt-1 text-[22px] font-bold leading-tight tracking-tight">{sel.name}</h2>
             <ClampedText text={sel.description} lines={3} className="mt-1.5 text-[15px] leading-snug text-ink-soft" />
@@ -76,15 +76,21 @@ export async function PlacesPanel({ saveId, at }: { saveId: string; at: string |
               <Empty>{sel.purpose}</Empty>
             ) : (
               <div className="divide-y divide-line rounded-2xl bg-surface px-4">
-                {sel.activities.map((a) =>
-                  sel.here ? (
-                    <ActionButton key={`${a.key}-${a.targetId ?? ""}`} action={{ type: "activity", key: a.key, targetId: a.targetId }} label={a.label} description={a.description} preview={a} level={a.level} blocked={a.blocked} />
-                  ) : (
-                    <div key={`${a.key}-${a.targetId ?? ""}`} className="py-3.5">
-                      <p className="text-[15px] font-medium text-ink-soft">{a.label}</p>
-                      <p className="mt-0.5 text-[13.5px] text-muted">{a.description}</p>
+                {sel.activities.slice(0, 4).map((a) => (
+                  <Activity key={`${a.key}-${a.targetId ?? ""}`} a={a} here={sel.here} />
+                ))}
+                {sel.activities.length > 4 && (
+                  <details className="group">
+                    <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-[15px] font-medium text-accent [&::-webkit-details-marker]:hidden">
+                      {sel.activities.length - 4} more things to do
+                      <span className="transition-transform group-open:rotate-90">›</span>
+                    </summary>
+                    <div className="divide-y divide-line border-t border-line">
+                      {sel.activities.slice(4).map((a) => (
+                        <Activity key={`${a.key}-${a.targetId ?? ""}`} a={a} here={sel.here} />
+                      ))}
                     </div>
-                  ),
+                  </details>
                 )}
               </div>
             )}
@@ -156,5 +162,18 @@ function PlaceLink({ l, saveId, selected }: { l: ReturnType<typeof exploreView>[
         <span className="shrink-0 text-[12.5px] text-muted">{l.here ? "Here" : !l.open ? "Closed" : l.travelLabel}</span>
       </Link>
     </li>
+  );
+}
+
+type ActivityView = NonNullable<ReturnType<typeof exploreView>["selected"]>["activities"][number];
+
+function Activity({ a, here }: { a: ActivityView; here: boolean }) {
+  return here ? (
+    <ActionButton action={{ type: "activity", key: a.key, targetId: a.targetId }} label={a.label} description={a.description} preview={a} level={a.level} blocked={a.blocked} />
+  ) : (
+    <div className="py-3.5">
+      <p className="text-[15px] font-medium text-ink-soft">{a.label}</p>
+      <p className="mt-0.5 text-[13.5px] text-muted">{a.description}</p>
+    </div>
   );
 }
