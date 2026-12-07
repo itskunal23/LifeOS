@@ -1,256 +1,234 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowUpRight, Check, Circle, CircleDot, X } from "lucide-react";
+import { ChevronRight, FastForward, MessageCircle } from "lucide-react";
 import { ActionButton } from "@/components/game/action-button";
+import { EventPopup } from "@/components/game/dashboard/event-popup";
+import { LifeFeed } from "@/components/game/dashboard/life-feed";
+import { Sheet, SheetLink } from "@/components/game/dashboard/sheet";
 import { DecisionCard } from "@/components/game/decision-card";
 import { PersonRow } from "@/components/game/person-row";
+import { LifePanel } from "@/components/game/panels/life-panel";
+import { PeoplePanel } from "@/components/game/panels/people-panel";
+import { PlacesPanel } from "@/components/game/panels/places-panel";
+import { WorkSchoolPanel } from "@/components/game/panels/work-panel";
 import { StartGuide } from "@/components/game/start-guide";
 import { TimeControls } from "@/components/game/time-controls";
-import { Empty, SectionTitle } from "@/components/ui/meter";
-import { NPC_BY_KEY } from "@/content/npcs";
-import { formatDate } from "@/game-engine/time";
-import { lifeView, todayView } from "@/features/views";
 import { YearEndPanel } from "@/components/game/year-end";
+import { NPC_BY_KEY } from "@/content/npcs";
 import { universityOf } from "@/content/universities";
+import { feedView, lifeView, todayView, type TodayView } from "@/features/views";
 import { freeYearOver } from "@/game-engine/access";
-import { getAccess } from "@/server/entitlements";
+import type { EventView } from "@/game-engine/events";
+import { formatDate } from "@/game-engine/time";
+import type { GameState } from "@/game-engine/types";
+import { isSheet, SHEET_TITLE, sheetHref } from "@/lib/sheets";
 import { cn } from "@/lib/utils";
-import { getGame, getHistory, requireUser } from "@/server/game-service";
+import { getAccess } from "@/server/entitlements";
+import { getFeed, getGame, getHistory, requireUser } from "@/server/game-service";
 
-export const metadata = { title: "Today" };
+export const metadata = { title: "Your life" };
 
-const STATE_ICON = { done: Check, now: CircleDot, upcoming: Circle, missed: X } as const;
-const TONE = { neutral: "border-line", caution: "border-caution/60", negative: "border-negative/60", positive: "border-positive/60" } as const;
+const TONE = { neutral: "bg-line-strong", caution: "bg-caution", negative: "bg-negative", positive: "bg-positive" } as const;
 
-export default async function TodayPage({ params }: { params: Promise<{ saveId: string }> }) {
+export default async function DashboardPage({ params, searchParams }: { params: Promise<{ saveId: string }>; searchParams: Promise<{ sheet?: string; p?: string; at?: string }> }) {
   const { saveId } = await params;
-  const [s, { user }] = await Promise.all([getGame(saveId), requireUser()]);
+  const sp = await searchParams;
+  // The feed doesn't need the game first, so both load in the same round trip.
+  const [s, { user }, feedRows] = await Promise.all([getGame(saveId), requireUser(), getFeed(saveId)]);
+  const sheet = isSheet(sp.sheet) ? sp.sheet : null;
+  const npcNames = Object.fromEntries(s.npcs.map((n) => [n.id, n.firstName]));
+
   if (freeYearOver(s, await getAccess(user.id))) {
     const recap = lifeView(s, await getHistory(s)).recaps.find((r) => r.year === 1) ?? null;
     return (
-      <div className="max-w-[820px]">
+      <div className="pt-6">
         <YearEndPanel firstName={s.character.firstName} school={universityOf(s).shortName} saveId={saveId} recap={recap} guest={!!user.is_anonymous} />
+        {sheet === "life" && (
+          <Sheet title={SHEET_TITLE.life} closeHref={`/play/${saveId}`} npcNames={npcNames}>
+            <LifePanel saveId={saveId} />
+          </Sheet>
+        )}
       </div>
     );
   }
+
   const v = todayView(s);
-  const here = v.header.location.key;
-  const base = `/play/${saveId}`;
+  const days = feedView(s, feedRows);
+  const first = v.decisions[0];
 
   return (
-    <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,1fr)_300px]">
-      <div className="min-w-0 space-y-10">
-        <header>
-          <p className="eyebrow">
-            {v.header.dateLabel}, {v.header.timeLabel}
-          </p>
-          <h1 className="mt-2 font-display text-[30px] font-semibold leading-[1.15] tracking-tight md:text-[36px]">{v.objective.title}</h1>
-          {v.objective.detail && <p className="mt-2 max-w-prose text-[15px] text-muted">{v.objective.detail}</p>}
-          {v.term && (
-            <div className="mt-5 max-w-md">
-              <div className="flex items-baseline justify-between text-[12.5px]">
-                <span className="text-ink-soft">{v.term.label}</span>
-                <span className="text-muted">{v.term.next}</span>
-              </div>
-              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-sunken" role="progressbar" aria-label="Term progress" aria-valuenow={Math.round(v.term.value * 100)} aria-valuemin={0} aria-valuemax={100}>
-                <div className="h-full rounded-full" style={{ width: `${Math.round(v.term.value * 100)}%`, background: "var(--steel)" }} />
-              </div>
-            </div>
-          )}
-        </header>
+    <>
+      {/* Rendered first so it sits on top: something happened, and it wants an answer. */}
+      {first && !sheet && (
+        <EventPopup key={first.id} eventId={first.id} npcNames={npcNames}>
+          <Decision s={s} d={first} bare />
+        </EventPopup>
+      )}
+      <LifeFeed days={days} today={<Today s={s} v={v} saveId={saveId} />} />
+      {sheet && (
+        <Sheet key={sheet} title={SHEET_TITLE[sheet]} closeHref={`/play/${saveId}`} npcNames={npcNames}>
+          {sheet === "work" && <WorkSchoolPanel saveId={saveId} />}
+          {sheet === "people" && <PeoplePanel saveId={saveId} p={typeof sp.p === "string" ? sp.p : null} />}
+          {sheet === "places" && <PlacesPanel saveId={saveId} at={typeof sp.at === "string" ? sp.at : null} />}
+          {sheet === "life" && <LifePanel saveId={saveId} />}
+          {sheet === "time" && <TimeControls routines={v.routines} blockedReason={v.skipBlockedReason} hour={v.header.hour} />}
+        </Sheet>
+      )}
+    </>
+  );
+}
 
-        {s.save.day < 3 && <StartGuide saveId={saveId} firstName={s.character.firstName} />}
+function Decision({ s, d, bare }: { s: GameState; d: EventView; bare?: boolean }) {
+  const npc = d.npcKey ? s.npcs.find((n) => n.npcKey === d.npcKey) : null;
+  const left = d.expiresDay !== null ? d.expiresDay - s.save.day : null;
+  return (
+    <DecisionCard
+      ev={d}
+      bare={bare}
+      dateLabel={formatDate(d.day)}
+      expiresLabel={left === null ? null : left <= 0 ? "Decide today" : `${left} day${left === 1 ? "" : "s"} to decide`}
+      from={npc ? `${npc.firstName} ${npc.lastName}` : d.npcKey ? (NPC_BY_KEY[d.npcKey]?.firstName ?? null) : null}
+    />
+  );
+}
 
-        {v.decisions.length > 0 && (
-          <section aria-labelledby="decisions" className="space-y-4">
-            <SectionTitle id="decisions">Waiting on you</SectionTitle>
-            {v.decisions.map((d) => {
-              const npc = d.npcKey ? s.npcs.find((n) => n.npcKey === d.npcKey) : null;
-              const left = d.expiresDay !== null ? d.expiresDay - s.save.day : null;
-              return (
-                <DecisionCard
-                  key={d.id}
-                  ev={d}
-                  dateLabel={formatDate(d.day)}
-                  expiresLabel={left === null ? null : left <= 0 ? "Decide today" : `${left} day${left === 1 ? "" : "s"} to decide`}
-                  from={npc ? `${npc.firstName} ${npc.lastName}` : d.npcKey ? NPC_BY_KEY[d.npcKey]?.firstName ?? null : null}
-                />
-              );
-            })}
-          </section>
-        )}
+function Heading({ id, children }: { id: string; children: React.ReactNode }) {
+  return (
+    <h3 id={id} className="mb-2 px-1 text-[20px] font-bold tracking-tight">
+      {children}
+    </h3>
+  );
+}
 
-        <section aria-labelledby="todo">
-          <SectionTitle id="todo" aside={<Link href={`${base}/explore`} className="text-[13px] text-accent hover:underline">See all places</Link>}>
-            What you could do
-          </SectionTitle>
-          {v.suggestions.length === 0 ? (
-            <Empty>It&apos;s late and most places are closed. Get some sleep.</Empty>
+/** What sits under today's entries: anything waiting on you, what's next, and quick things to do. */
+function Today({ s, v, saveId }: { s: GameState; v: TodayView; saveId: string }) {
+  const here = v.header.location.key;
+  const upcoming = v.agenda.filter((a) => a.state === "now" || a.state === "upcoming").slice(0, 3);
+  const quick = v.suggestions.slice(0, 5);
+
+  return (
+    <div className="space-y-7">
+      {s.save.day < 3 && <StartGuide saveId={saveId} firstName={s.character.firstName} />}
+
+      {v.decisions.length > 0 && (
+        <section aria-labelledby="decisions" className="space-y-3">
+          <Heading id="decisions">Waiting on you</Heading>
+          {v.decisions.map((d) => (
+            <Decision key={d.id} s={s} d={d} />
+          ))}
+        </section>
+      )}
+
+      <section aria-labelledby="do">
+        <Heading id="do">What will you do?</Heading>
+        <div className="rounded-2xl bg-surface px-4">
+          {quick.length === 0 ? (
+            <p className="py-3.5 text-[15px] text-muted">It&apos;s late and most places are closed. Press Next day to sleep.</p>
           ) : (
             <div className="divide-y divide-line">
-              {v.suggestions.map((a, i) =>
-                a.here && i === 0 ? (
-                  <div key={`${a.key}-${a.targetId ?? ""}`} className="relative -mx-1 my-1 rounded-xl border border-accent/40 bg-accent-soft/40 px-4 pt-2">
-                    <span className="text-[12px] font-medium text-accent">Suggested</span>
-                    <ActionButton action={{ type: "activity", key: a.key, targetId: a.targetId }} label={a.label} description={a.description} preview={a} level={a.level} blocked={a.blocked} className="pt-1" />
-                  </div>
-                ) : a.here ? (
-                  <ActionButton key={`${a.key}-${a.targetId ?? ""}`} action={{ type: "activity", key: a.key, targetId: a.targetId }} label={a.label} description={a.description} preview={a} level={a.level} blocked={a.blocked} />
+              {quick.map((a) =>
+                a.here ? (
+                  <ActionButton key={`${a.key}-${a.targetId ?? ""}`} action={{ type: "activity", key: a.key, targetId: a.targetId }} label={a.label} preview={a} level={a.level} blocked={a.blocked} />
                 ) : (
-                  <ActionButton key={`go-${a.locationKey}`} action={{ type: "travel", to: a.locationKey }} label={`Head to ${a.locationName}`} description={`To ${a.label.toLowerCase()}.`} hint={undefined} quiet />
+                  <ActionButton key={`go-${a.locationKey}`} action={{ type: "travel", to: a.locationKey }} label={`Go to ${a.locationName}`} hint={`to ${a.label.toLowerCase()}`} quiet />
                 ),
               )}
             </div>
           )}
-        </section>
+          <SheetLink sheet="places" href={sheetHref(saveId, "places")} className="-mx-4 flex items-center justify-between border-t border-line px-4 py-3.5 text-[15px] font-medium text-accent active:bg-sunken">
+            More things to do
+            <ChevronRight aria-hidden className="size-[18px]" />
+          </SheetLink>
+        </div>
+      </section>
 
-        <section aria-labelledby="agenda">
-          <SectionTitle id="agenda">Today&apos;s schedule</SectionTitle>
-          {v.agenda.length === 0 ? (
-            <Empty>Nothing scheduled. The day is yours.</Empty>
-          ) : (
-            <ol className="divide-y divide-line">
-              {v.agenda.map((a) => {
-                const Icon = STATE_ICON[a.state];
-                const away = a.whereKey && a.whereKey !== here;
-                return (
-                  <li key={a.id} className="flex items-center gap-4 py-3">
-                    <span className="w-12 shrink-0 font-mono text-[12px] text-muted">{a.time}</span>
-                    <Icon aria-hidden className={cn("size-4 shrink-0", a.state === "done" ? "text-positive" : a.state === "missed" ? "text-negative" : a.state === "now" ? "text-accent" : "text-faint")} />
-                    <div className="min-w-0 flex-1">
-                      <p className={cn("text-[15px]", a.state === "done" || a.state === "missed" ? "text-muted" : "text-ink")}>{a.title}</p>
-                      <p className="text-[12.5px] text-faint">
-                        {a.where}
-                        {a.state === "missed" && ", missed"}
-                        {a.state === "done" && ", done"}
-                      </p>
-                    </div>
-                    {a.action &&
-                      (a.action.type === "work" ? (
-                        <Link href={`${base}/career#work`} className="rounded-full border border-line-strong px-3 py-1.5 text-[13px] hover:border-accent hover:text-accent">
-                          Go to work
-                        </Link>
-                      ) : away ? (
-                        <ActionButton action={{ type: "travel", to: a.whereKey }} label={`Go to ${a.where}`} variant="pill" quiet />
-                      ) : (
-                        <ActionButton action={{ type: "activity", key: a.action.key, targetId: a.action.targetId }} label={a.action.key === "lecture" ? "Attend" : "Go"} variant="pill" />
-                      ))}
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </section>
-
-        <section aria-labelledby="here">
-          <SectionTitle id="here">Here at {v.header.location.name}</SectionTitle>
-          {v.people.length === 0 ? (
-            <Empty>No one you know is around right now.</Empty>
-          ) : (
-            <ul className="divide-y divide-line">
-              {v.people.map((p) => (
-                <PersonRow key={p.id} person={p} saveId={saveId} />
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section aria-labelledby="time">
-          <SectionTitle id="time">Done for today?</SectionTitle>
-          <TimeControls routines={v.routines} blockedReason={v.skipBlockedReason} hour={v.header.hour} />
-        </section>
-      </div>
-
-      <aside className="space-y-8 lg:pt-2">
-        <section aria-labelledby="goals">
-          <SectionTitle id="goals" aside={<Link href={`${base}/life`} className="text-[13px] text-accent hover:underline">{v.goals.length ? "Change" : "Pick goals"}</Link>}>
-            Your goals
-          </SectionTitle>
-          {v.goals.length === 0 ? (
-            <Empty>Pick up to three goals on the My Life tab. They give your days a direction.</Empty>
-          ) : (
-            <ul className="space-y-3.5">
-              {v.goals.map((g) => (
-                <li key={g.key}>
-                  <div className="flex items-baseline justify-between gap-3 text-[13.5px]">
-                    <span className="font-medium">{g.name}</span>
-                    <span className="shrink-0 font-display text-[12.5px] font-semibold text-ink-soft">{Math.round(g.progress.value * 100)}%</span>
+      {upcoming.length > 0 && (
+        <section aria-labelledby="next">
+          <Heading id="next">Coming up today</Heading>
+          <ol className="divide-y divide-line rounded-2xl bg-surface px-4">
+            {upcoming.map((a) => {
+              const away = a.whereKey && a.whereKey !== here;
+              return (
+                <li key={a.id} className="flex items-center gap-3 py-3">
+                  <span className={cn("w-12 shrink-0 text-[13px] tabular-nums", a.state === "now" ? "font-bold text-accent" : "text-muted")}>{a.state === "now" ? "Now" : a.time}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[15px] font-medium text-ink">{a.title}</p>
+                    <p className="truncate text-[13px] text-muted">{a.where}</p>
                   </div>
-                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-sunken">
-                    <div className="h-full rounded-full" style={{ width: `${Math.round(g.progress.value * 100)}%`, background: "var(--steel)" }} />
-                  </div>
-                  {g.progress.label && <p className="mt-1 text-[12px] text-muted">{g.progress.label}</p>}
+                  {a.action &&
+                    (a.action.type === "work" ? (
+                      <SheetLink sheet="work" href={sheetHref(saveId, "work", {}, "work")} className="rounded-full bg-accent-soft px-3.5 py-1.5 text-[13.5px] font-semibold text-accent">
+                        Work
+                      </SheetLink>
+                    ) : away ? (
+                      <ActionButton action={{ type: "travel", to: a.whereKey }} label="Go" variant="pill" quiet />
+                    ) : (
+                      <ActionButton action={{ type: "activity", key: a.action.key, targetId: a.action.targetId }} label={a.action.key === "lecture" ? "Attend" : "Go"} variant="pill" />
+                    ))}
                 </li>
-              ))}
-            </ul>
-          )}
+              );
+            })}
+          </ol>
         </section>
+      )}
 
-        {v.attention.length > 0 && (
-          <section aria-labelledby="attention">
-            <SectionTitle id="attention">Needs attention</SectionTitle>
-            <ul className="space-y-2">
-              {v.attention.map((a) => (
-                <li key={a.id} className={cn("border-l-2 py-1 pl-3", TONE[a.tone])}>
+      {v.people.length > 0 && (
+        <section aria-labelledby="here">
+          <Heading id="here">With you at {v.header.location.name}</Heading>
+          <ul className="divide-y divide-line rounded-2xl bg-surface px-4">
+            {v.people.map((p) => (
+              <PersonRow key={p.id} person={p} saveId={saveId} />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {(v.attention.length > 0 || v.unread.length > 0) && (
+        <section aria-labelledby="notes">
+          <Heading id="notes">Worth knowing</Heading>
+          <ul className="divide-y divide-line rounded-2xl bg-surface px-4">
+            {v.unread.map((m, i) => (
+              <li key={`m${i}`}>
+                <SheetLink sheet="people" href={sheetHref(saveId, "people", { p: m.npcId })} className="flex gap-3 py-3 active:opacity-60">
+                  <MessageCircle aria-hidden className="mt-0.5 size-[18px] shrink-0 text-accent" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-semibold">{m.name}</span>
+                    <span className="line-clamp-2 text-[13.5px] text-muted">{m.body}</span>
+                  </span>
+                  <ChevronRight aria-hidden className="mt-0.5 size-[18px] shrink-0 text-line-strong" />
+                </SheetLink>
+              </li>
+            ))}
+            {v.attention.map((a) => {
+              const body = (
+                <>
+                  <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", TONE[a.tone])} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-semibold">{a.title}</span>
+                    <span className="block text-[13.5px] leading-snug text-muted">{a.detail}</span>
+                  </span>
+                </>
+              );
+              return (
+                <li key={a.id}>
                   {a.href ? (
-                    <Link href={a.href} className="group block">
-                      <p className="flex items-center gap-1 text-[14px] font-medium group-hover:text-accent">
-                        {a.title}
-                        <ArrowUpRight aria-hidden className="size-3.5 opacity-50" />
-                      </p>
-                      <p className="text-[12.5px] leading-snug text-muted">{a.detail}</p>
+                    <Link href={a.href} scroll={false} className="flex gap-3 py-3 active:opacity-60">
+                      {body}
+                      <ChevronRight aria-hidden className="mt-0.5 size-[18px] shrink-0 text-line-strong" />
                     </Link>
                   ) : (
-                    <>
-                      <p className="flex items-center gap-1.5 text-[14px] font-medium">
-                        {a.tone === "negative" && <AlertTriangle aria-hidden className="size-3.5 text-negative" />}
-                        {a.title}
-                      </p>
-                      <p className="text-[12.5px] leading-snug text-muted">{a.detail}</p>
-                    </>
+                    <div className="flex gap-3 py-3">{body}</div>
                   )}
                 </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {v.unread.length > 0 && (
-          <section aria-labelledby="messages">
-            <SectionTitle id="messages">New messages</SectionTitle>
-            <ul className="space-y-3">
-              {v.unread.map((m, i) => (
-                <li key={i}>
-                  <Link href={`${base}/connect?p=${m.npcId}`} className="block hover:text-accent">
-                    <p className="text-[13.5px] font-medium">{m.name}</p>
-                    <p className="line-clamp-2 text-[13px] text-muted">{m.body}</p>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        <section aria-labelledby="story">
-          <SectionTitle id="story" aside={<Link href={`${base}/life`} className="text-[13px] text-accent hover:underline">Read your story</Link>}>
-            Lately
-          </SectionTitle>
-          {v.recentStory.length === 0 ? (
-            <Empty>Your story starts now.</Empty>
-          ) : (
-            <ul className="space-y-2.5">
-              {v.recentStory.map((e) => (
-                <li key={e.id}>
-                  <p className="text-[14.5px] font-medium leading-snug">{e.title}</p>
-                  <p className="font-mono text-[11px] text-faint">{e.dateLabel}</p>
-                </li>
-              ))}
-            </ul>
-          )}
+              );
+            })}
+          </ul>
         </section>
-      </aside>
-      <div className="fixed inset-x-0 bottom-[calc(62px+env(safe-area-inset-bottom))] z-20 border-t border-line bg-bg/90 px-4 py-2.5 backdrop-blur md:hidden">
-        <ActionButton action={{ type: "end_day" }} label={v.header.hour >= 21 ? "Go to sleep" : "End the day"} variant="primary" className="w-full rounded-xl py-3 text-[15px]" />
-      </div>
+      )}
+
+      <SheetLink sheet="time" href={sheetHref(saveId, "time")} className="flex items-center justify-center gap-2 py-2 text-[14.5px] font-medium text-accent">
+        <FastForward aria-hidden className="size-4" />
+        Skip ahead a week or to the next milestone
+      </SheetLink>
     </div>
   );
 }

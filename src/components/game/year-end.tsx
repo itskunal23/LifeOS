@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { money } from "./preview";
 import { FULL_GAME } from "@/content/products";
+import { sheetHref } from "@/lib/sheets";
 
 export interface RecapSummary {
   label: string;
@@ -62,7 +63,7 @@ export function YearEndPanel({ firstName, school, saveId, recap, guest }: { firs
           <Link href={`/unlock?from=/play/${saveId}`} className="btn-steel rounded-lg px-5 py-3 text-[15px]">
             {guest ? "Save your progress and keep going" : "Keep living this life"}
           </Link>
-          <Link href={`/play/${saveId}/life`} className="text-[14px] text-muted hover:text-ink">
+          <Link href={sheetHref(saveId, "life")} className="text-[14px] text-muted hover:text-ink">
             Read your story so far
           </Link>
         </div>

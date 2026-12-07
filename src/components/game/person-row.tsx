@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import type { InteractionOption } from "@/game-engine/interactions";
 import { cn } from "@/lib/utils";
+import { sheetHref } from "@/lib/sheets";
 import { Avatar } from "@/components/ui/meter";
 import { ActionButton } from "./action-button";
 
@@ -28,7 +29,7 @@ export function PersonRow({ person, saveId }: { person: Person; saveId: string }
         <Avatar initials={person.initials} muted={!person.met} />
         <div className="min-w-0 flex-1">
           {person.met ? (
-            <Link href={`/play/${saveId}/connect?p=${person.id}`} className="text-[15px] font-medium hover:text-accent">
+            <Link href={sheetHref(saveId, "people", { p: person.id })} className="text-[15px] font-medium hover:text-accent">
               {person.fullName}
             </Link>
           ) : (

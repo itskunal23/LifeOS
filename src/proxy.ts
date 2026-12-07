@@ -22,7 +22,11 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  const { data } = await supabase.auth.getUser();
+  // getClaims verifies the JWT locally (no Auth round trip) and still refreshes the session.
+  // This is only a routing gate: data access re-checks with getUser() and RLS.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const claims = claimsData?.claims;
+  const data = { user: claims?.sub ? { is_anonymous: claims.is_anonymous === true } : null };
   const path = request.nextUrl.pathname;
   if (!data.user && (path.startsWith("/play") || path.startsWith("/settings") || path === "/save" || path === "/unlock")) {
     const to = request.nextUrl.clone();

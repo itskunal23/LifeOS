@@ -33,13 +33,12 @@ function check<T>(res: { data: T | null; error: { message: string } | null }, wh
  * history, snapshots) isn't needed by the engine and is read separately by views.
  */
 export async function loadGame(client: SupabaseClient, saveId: string): Promise<LoadedGame> {
-  const saveRes = await client.from("game_saves").select("id, seed, rng_counter, version, day, hour, status").eq("id", saveId).maybeSingle();
-  const saveRow = check(saveRes, "load save");
-  if (!saveRow) throw new RepoError("Save not found", "not_found");
-
+  // One round trip: the save row loads alongside everything else (RLS hides other people's
+  // rows, so a save that isn't yours comes back empty), and reactions ride along with posts.
   const all = (table: string) => client.from(table).select("*").eq("save_id", saveId);
-  const [character, skills, interests, npcs, relationships, education, enrollments, careers, applications, accounts, events, goals, achievements, clubs, memories, story, posts, messages] =
+  const [saveRes, character, skills, interests, npcs, relationships, education, enrollments, careers, applications, accounts, events, goals, achievements, clubs, memories, story, posts, messages] =
     await Promise.all([
+      client.from("game_saves").select("id, seed, rng_counter, version, day, hour, status").eq("id", saveId).maybeSingle(),
       client.from("player_characters").select("*").eq("save_id", saveId).maybeSingle(),
       all("character_skills"),
       all("character_interests"),
@@ -56,15 +55,20 @@ export async function loadGame(client: SupabaseClient, saveId: string): Promise<
       all("club_memberships"),
       all("npc_memories").order("day", { ascending: false }).limit(200),
       all("story_entries").gte("significance", 2).order("day", { ascending: false }).limit(100),
-      all("social_posts").order("day", { ascending: false }).limit(40),
+      client.from("social_posts").select("*, social_reactions(*)").eq("save_id", saveId).order("day", { ascending: false }).limit(40),
       all("messages").order("day", { ascending: false }).order("hour", { ascending: false }).limit(120),
     ]);
 
+  const saveRow = check(saveRes, "load save");
+  if (!saveRow) throw new RepoError("Save not found", "not_found");
   const charRow = check(character, "load character");
   if (!charRow) throw new RepoError("Character missing", "not_found");
-  const postRows = (check(posts, "load posts") as Record<string, unknown>[]) ?? [];
-  const postIds = postRows.map((p) => p.id as string);
-  const reactions = postIds.length ? check(await client.from("social_reactions").select("*").in("post_id", postIds), "load reactions") : [];
+  // Split the embedded reactions back out, so post rows match the table (diffing relies on it).
+  const reactions: Record<string, unknown>[] = [];
+  const postRows = ((check(posts, "load posts") as Record<string, unknown>[]) ?? []).map(({ social_reactions, ...post }) => {
+    if (Array.isArray(social_reactions)) reactions.push(...(social_reactions as Record<string, unknown>[]));
+    return post;
+  });
 
   const rows = <T,>(res: { data: unknown; error: { message: string } | null }, what: string) =>
     ((check(res as { data: Record<string, unknown>[] | null; error: { message: string } | null }, what) ?? []) as Record<string, unknown>[]).map((r) => fromRow<T>(r));
@@ -191,6 +195,29 @@ export async function loadHistory(client: SupabaseClient, saveId: string, accoun
     story: ((check(story, "load story") ?? []) as Record<string, unknown>[]).map((r) => fromRow(r)),
     snapshots: ((check(snaps, "load snapshots") ?? []) as { day: number; data: Record<string, unknown> }[]),
   };
+}
+
+export interface FeedRow {
+  day: number;
+  hour: number;
+  actionType: string;
+  summary: string;
+  changes: { kind: string; label: string; delta?: number; tone: "positive" | "negative" | "neutral" }[];
+}
+
+/**
+ * The life feed: your latest actions, newest first (the view keeps the last week). Pulls only the headline
+ * and the change list out of each stored result (not the narrative) to keep reads small.
+ */
+export async function loadFeed(client: SupabaseClient, saveId: string): Promise<FeedRow[]> {
+  const res = await client
+    .from("action_log")
+    .select("day, hour, action_type, summary, changes:result->result->changes")
+    .eq("save_id", saveId)
+    .order("created_at", { ascending: false })
+    .limit(80);
+  const rows = (check(res, "load feed") ?? []) as { day: number; hour: number; action_type: string; summary: string; changes: unknown }[];
+  return rows.map((r) => ({ day: r.day, hour: Number(r.hour), actionType: r.action_type, summary: r.summary, changes: Array.isArray(r.changes) ? (r.changes as FeedRow["changes"]) : [] }));
 }
 
 export async function findLoggedResult(client: SupabaseClient, saveId: string, key: string): Promise<unknown | null> {

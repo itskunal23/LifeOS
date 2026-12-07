@@ -37,6 +37,7 @@ import {
 } from "@/game-engine/state";
 import { formatDate, formatHour, termAt, weekdayName, nextAssignmentDueDay, ageOn, calendarYear, YEAR_DAYS, FALL_START, FALL_FINALS, FALL_END, SPRING_START, SPRING_FINALS, SPRING_END } from "@/game-engine/time";
 import { visibleLocations } from "@/game-engine/world";
+import { sheetHref } from "@/lib/sheets";
 import type { GameState, Npc } from "@/game-engine/types";
 
 // ── Shared header ────────────────────────────────────────────────────────────
@@ -246,11 +247,10 @@ export function agenda(s: GameState): AgendaItem[] {
 
 export function attention(s: GameState): AttentionItem[] {
   const out: AttentionItem[] = [];
-  const base = `/play/${s.save.id}`;
   const reg = registrationTerm(s);
   if (reg !== null) {
     const registered = s.enrollments.some((e) => e.termIndex === reg && e.status === "active");
-    out.push({ id: "reg", tone: registered ? "neutral" : "caution", title: registered ? "Add/drop is open" : "Register for next term", detail: registered ? "You can still change your courses this week." : "Choose your courses before term starts.", href: `${base}/career#education` });
+    out.push({ id: "reg", tone: registered ? "neutral" : "caution", title: registered ? "Add/drop is open" : "Register for next term", detail: registered ? "You can still change your courses this week." : "Choose your courses before term starts.", href: sheetHref(s.save.id, "work", {}, "education") });
   }
   const due = nextAssignmentDueDay(s.save.day);
   const enrolled = activeEnrollments(s);
@@ -263,22 +263,22 @@ export function attention(s: GameState): AttentionItem[] {
         tone: days <= 1 ? "negative" : "caution",
         title: days === 0 ? "Coursework due today" : `Coursework due ${days === 1 ? "tomorrow" : `in ${days} days`}`,
         detail: behind.map((e) => `${COURSE_BY_KEY[e.courseKey]?.code} ${Math.round(e.assignmentProgress)}%`).join(", "),
-        href: `${base}/explore?at=penhallow_library`,
+        href: sheetHref(s.save.id, "places", { at: "penhallow_library" }),
       });
     }
   }
   const t = termAt(s.save.day);
-  if (t.phase === "finals") out.push({ id: "finals", tone: "caution", title: "Finals week", detail: "Exams are graded on your understanding of each course. Study now counts double.", href: `${base}/career#education` });
+  if (t.phase === "finals") out.push({ id: "finals", tone: "caution", title: "Finals week", detail: "Exams are graded on your understanding of each course. Study now counts double.", href: sheetHref(s.save.id, "work", {}, "education") });
   const updates = s.applications.filter((a) => a.status === "rejected" && s.save.day - a.nextStepDay <= 3);
   for (const a of updates) {
     const pos = POSITIONS.find((p) => p.key === a.positionKey);
-    out.push({ id: `app-${a.id}`, tone: "neutral", title: `${ORG_BY_KEY[pos?.orgKey ?? ""]?.name}: not this time`, detail: a.note ?? "", href: `${base}/career#applications` });
+    out.push({ id: `app-${a.id}`, tone: "neutral", title: `${ORG_BY_KEY[pos?.orgKey ?? ""]?.name}: not this time`, detail: a.note ?? "", href: sheetHref(s.save.id, "work", {}, "applications") });
   }
   if (s.character.energy < 25) out.push({ id: "energy", tone: "caution", title: "You're running low", detail: "Rest, get a coffee, or call it a day." });
   if (s.character.stress >= 70) out.push({ id: "stress", tone: "negative", title: "Stress is high", detail: "Exercise, time with friends or a lighter week will bring it down. Exams and reviews suffer under stress." });
   const credit = account(s, "credit");
-  if (credit && credit.balanceCents < 0) out.push({ id: "credit", tone: "caution", title: "Card balance", detail: `You owe ${fmt(-credit.balanceCents)} on your card. Interest is charged monthly.`, href: `${base}/life#money` });
-  if (s.character.flags.probation) out.push({ id: "probation", tone: "negative", title: "Academic probation", detail: "Get your GPA back above 2.0 this term.", href: `${base}/career#education` });
+  if (credit && credit.balanceCents < 0) out.push({ id: "credit", tone: "caution", title: "Card balance", detail: `You owe ${fmt(-credit.balanceCents)} on your card. Interest is charged monthly.`, href: sheetHref(s.save.id, "life", {}, "money") });
+  if (s.character.flags.probation) out.push({ id: "probation", tone: "negative", title: "Academic probation", detail: "Get your GPA back above 2.0 this term.", href: sheetHref(s.save.id, "work", {}, "education") });
   return out;
 }
 
@@ -764,4 +764,81 @@ export function lifeView(
     timeline: [...byAge.entries()].map(([age, entries]) => ({ age, entries: entries.map((e) => ({ ...e, dateLabel: formatDate(e.day, { year: true }) })) })),
     recaps,
   };
+}
+
+// ── Life feed (dashboard) ────────────────────────────────────────────────────
+
+export interface FeedInput {
+  day: number;
+  hour: number;
+  actionType: string;
+  summary: string;
+  changes: { kind: string; label: string; delta?: number; tone: "positive" | "negative" | "neutral" }[];
+}
+
+export interface FeedEntry {
+  id: string;
+  time: string;
+  text: string;
+  kind: "action" | "rest" | "milestone";
+  changes: { label: string; tone: "positive" | "negative" | "neutral" }[];
+}
+
+export interface FeedDay {
+  day: number;
+  weekday: string;
+  dateLabel: string;
+  isToday: boolean;
+  entries: FeedEntry[];
+}
+
+const FEED_CHANGE_KINDS = new Set(["stat", "money", "skill", "relationship", "academic", "career", "item"]);
+const REST_ACTIONS = new Set(["end_day", "skip"]);
+const FEED_DAYS = 7;
+
+/**
+ * Groups recent actions into days, today first, so nothing has to scroll for you to see it.
+ * Within a day entries run in order. Milestone story entries close the day they happened.
+ * Today is always present, even before you've done anything.
+ */
+export function feedView(s: GameState, rows: FeedInput[]): FeedDay[] {
+  const byDay = new Map<number, FeedEntry[]>();
+  const push = (day: number, e: FeedEntry) => byDay.set(day, [...(byDay.get(day) ?? []), e]);
+  const since = s.save.day - FEED_DAYS + 1;
+  const recent = rows.filter((r) => r.day >= since && r.day <= s.save.day);
+  const firstDay = recent.reduce((m, r) => Math.min(m, r.day), s.save.day);
+
+  [...recent].reverse().forEach((r, i) =>
+    push(r.day, {
+      id: `a${r.day}-${i}`,
+      time: formatHour(r.hour),
+      text: r.summary,
+      kind: REST_ACTIONS.has(r.actionType) ? "rest" : "action",
+      changes: r.changes
+        .filter((c) => FEED_CHANGE_KINDS.has(c.kind))
+        .slice(0, 4)
+        .map((c) => ({ label: changeLabel(c), tone: c.tone })),
+    }),
+  );
+  for (const e of s.story) {
+    if (e.significance >= 2 && e.day >= firstDay && e.day <= s.save.day) push(e.day, { id: `s${e.id}`, time: "", text: e.title, kind: "milestone", changes: [] });
+  }
+  if (!byDay.has(s.save.day)) byDay.set(s.save.day, []);
+
+  return [...byDay.keys()]
+    .sort((a, b) => b - a)
+    .map((day) => ({ day, weekday: weekdayName(day), dateLabel: formatDate(day, { year: false }), isToday: day === s.save.day, entries: byDay.get(day) ?? [] }));
+}
+
+/** Matches the result panel: whole numbers from 10 up, one decimal below; a real minus sign. */
+function signed(n: number): string {
+  const r = Math.abs(n) >= 10 ? Math.round(n) : Math.round(n * 10) / 10;
+  return r > 0 ? `+${r}` : r < 0 ? `−${Math.abs(r)}` : "0";
+}
+
+/** "Energy −12", "Money −$15": money deltas are in cents. */
+function changeLabel(c: FeedInput["changes"][number]): string {
+  if (c.delta === undefined || c.delta === 0) return c.label;
+  if (c.kind === "money") return `${c.label} ${c.delta > 0 ? "+" : "−"}${fmt(Math.abs(c.delta))}`;
+  return `${c.label} ${signed(c.delta)}`;
 }

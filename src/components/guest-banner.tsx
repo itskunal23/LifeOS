@@ -4,7 +4,7 @@ import Link from "next/link";
 export function GuestBanner({ compact }: { compact?: boolean }) {
   if (compact) {
     return (
-      <Link href="/save" className="block border-b border-line bg-accent-soft px-4 py-2 text-center text-[12.5px] text-ink-soft md:hidden">
+      <Link href="/save" className="block border-b border-line bg-accent-soft px-4 py-2 text-center text-[12.5px] text-ink-soft">
         Playing as a guest. <span className="font-medium text-accent">Save your progress</span>
       </Link>
     );

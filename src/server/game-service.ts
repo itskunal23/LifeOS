@@ -11,7 +11,7 @@ import { track } from "@/lib/analytics";
 import { captureException, log } from "@/lib/logging/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { commitGame, createSave, diffState, findLoggedResult, loadGame, loadHistory, RepoError } from "./repository";
+import { commitGame, createSave, diffState, findLoggedResult, loadGame, loadFeed, loadHistory, RepoError } from "./repository";
 import { getAccess } from "./entitlements";
 import { rateLimit } from "./rate-limit";
 
@@ -75,6 +75,12 @@ export async function getHistory(state: GameState) {
   return loadHistory(supabase, state.save.id, new Map(state.accounts.map((a) => [a.id, a.kind])));
 }
 
+/** The last week of actions for the dashboard's life feed. */
+export async function getFeed(saveId: string) {
+  const { supabase } = await requireUser();
+  return loadFeed(supabase, saveId);
+}
+
 export async function startNewLife(input: NewLifeInput): Promise<string> {
   const { user, supabase } = await requireUser();
   const slots = await saveSlots();
@@ -111,22 +117,27 @@ export type ActionResponse = { ok: true; result: ActionResult } | { ok: false; r
  */
 export async function runAction(saveId: string, action: ActionInput, idempotencyKey: string): Promise<ActionResponse> {
   const { user, supabase } = await requireUser();
-  if (!(await rateLimit(`act:${user.id}`, 40, 10_000))) return { ok: false, reasons: ["You're going a little fast. Try again in a moment."] };
-
-  const previous = await findLoggedResult(supabase, saveId, idempotencyKey);
+  // These don't depend on each other, so they share one round trip. Nothing is written
+  // until the checks pass, so running the load early changes no behavior.
+  const load = () => loadGame(supabase, saveId).then((v) => ({ ok: true as const, v }), (err: unknown) => ({ ok: false as const, err }));
+  const [allowed, previous, firstLoad, access] = await Promise.all([
+    rateLimit(`act:${user.id}`, 40, 10_000),
+    findLoggedResult(supabase, saveId, idempotencyKey),
+    load(),
+    getAccess(user.id),
+  ]);
+  if (!allowed) return { ok: false, reasons: ["You're going a little fast. Try again in a moment."] };
   if (previous) return previous as ActionResponse;
 
   const admin = createAdminClient();
   for (let attempt = 0; attempt < 2; attempt++) {
-    let loaded;
-    try {
-      loaded = await loadGame(supabase, saveId);
-    } catch (err) {
-      if (err instanceof RepoError && err.code === "not_found") return { ok: false, reasons: ["Save not found."] };
-      throw err;
+    const res = attempt === 0 ? firstLoad : await load();
+    if (!res.ok) {
+      if (res.err instanceof RepoError && res.err.code === "not_found") return { ok: false, reasons: ["Save not found."] };
+      throw res.err;
     }
+    const loaded = res.v;
     const before = loaded.state;
-    const access = await getAccess(user.id);
     const outcome = performAction(before, action, { ...engineCtx(), access });
     if (!outcome.result.ok) return { ok: false, reasons: outcome.result.reasons };
 

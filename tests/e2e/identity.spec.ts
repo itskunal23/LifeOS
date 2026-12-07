@@ -72,8 +72,8 @@ test("Indian, South Asian, from Mumbai: chosen, shown, persisted and editable", 
     hometown: { search: "Mumb", option: /Mumbai, India/ },
   });
 
-  await page.goto(`${base}/life`);
-  const profile = page.getByRole("main");
+  await page.goto(`${base}?sheet=life`);
+  const profile = page.getByRole("dialog", { name: "My life" });
   await expect(nationality(profile)).toHaveText(/India$/);
   await expect(row(profile, "Mumbai, India")).toBeVisible();
   await expect(profile.getByText("South Asian")).toBeVisible();
@@ -85,7 +85,7 @@ test("Indian, South Asian, from Mumbai: chosen, shown, persisted and editable", 
 
   // Edit: move the hometown to Pune.
   await page.getByRole("button", { name: /Edit where you're from/ }).click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("dialog", { name: "Where you're from" });
   await dialog.getByRole("button", { name: "Clear hometown" }).click();
   await dialog.getByRole("combobox", { name: "Hometown" }).fill("Pune");
   await dialog.getByRole("option", { name: /Pune, India/ }).click();
@@ -102,8 +102,8 @@ test("an American who grew up in London, with a mixed background", async ({ page
     cultures: ["Mixed / Multiracial", "Black / African descent", "White / European descent"],
     hometown: { search: "Lond", option: /London, United Kingdom/ },
   });
-  await page.goto(`${base}/life`);
-  const profile = page.getByRole("main");
+  await page.goto(`${base}?sheet=life`);
+  const profile = page.getByRole("dialog", { name: "My life" });
   await expect(nationality(profile)).toHaveText(/United States$/);
   await expect(row(profile, "London, United Kingdom")).toBeVisible();
   await expect(profile.getByText("Mixed / Multiracial, Black / African descent, White / European descent")).toBeVisible();
@@ -116,8 +116,8 @@ test("a custom hometown and a self-described background", async ({ page }) => {
     selfDescribe: "Tamil and Malaysian",
     hometown: { custom: "Tiruchirappalli", countrySearch: "Ind", country: /\bIndia\b/ },
   });
-  await page.goto(`${base}/life`);
-  const profile = page.getByRole("main");
+  await page.goto(`${base}?sheet=life`);
+  const profile = page.getByRole("dialog", { name: "My life" });
   await expect(row(profile, "Tiruchirappalli, India")).toBeVisible();
   await expect(profile.getByText("Tamil and Malaysian")).toBeVisible();
   await expect(profile.getByText("Nationality")).toHaveCount(0);
@@ -126,8 +126,8 @@ test("a custom hometown and a self-described background", async ({ page }) => {
 test("skipping every optional field", async ({ page }) => {
   await signUp(page);
   const base = await createCharacter(page, {});
-  await page.goto(`${base}/life`);
-  const profile = page.getByRole("main");
+  await page.goto(`${base}?sheet=life`);
+  const profile = page.getByRole("dialog", { name: "My life" });
   await expect(profile.getByText("Nationality")).toHaveCount(0);
   await expect(profile.getByText("Grew up in")).toHaveCount(0);
   await expect(profile.getByText("Cultural background")).toHaveCount(0);

@@ -1,34 +1,37 @@
 @import "tailwindcss";
 
-/* Harbour navy with a steel-blue accent. Dark only: navy reads as trust, steel as
-   something built to last. Green, red and amber are reserved for stat changes. */
+/* Light, system-native: white page, grouped grey surfaces, one blue for everything you can
+   press. Green, red and orange are reserved for stat changes, in the darker variants that
+   stay readable as small text on white (all text colours here pass WCAG AA). */
 :root {
-  --bg: #0d1b2e;
-  --surface: #13253d;
-  --surface-raised: #1a314f;
-  --sunken: #0a1626;
-  --ink: #eaf0f8;
-  --ink-soft: #c5d2e3;
-  --muted: #93a7c1;
-  --faint: #6a809c;
-  --line: #22395a;
-  --line-strong: #31507a;
-  --accent: #7fa6d6;
-  --accent-ink: #0a1626;
-  --accent-soft: #1c3350;
-  --positive: #4fc48e;
-  --negative: #f27272;
-  --caution: #f0b95a;
-  --positive-soft: #153a32;
-  --negative-soft: #3a1f2a;
-  --caution-soft: #3a3020;
-  --steel: linear-gradient(180deg, #c3d6ec 0%, #8fb2dc 38%, #6a91c4 62%, #5a80b2 100%);
-  --steel-edge: linear-gradient(135deg, #9bb8dc 0%, #3c5d88 40%, #a9c3e3 70%, #3c5d88 100%);
-  --shadow-raised: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 10px 30px -12px rgb(2 8 20 / 0.7);
+  --bg: #ffffff;
+  --surface: #f2f2f7;
+  --surface-raised: #ffffff;
+  --sunken: #ececf0;
+  --ink: #1d1d1f;
+  --ink-soft: #3a3a3c;
+  --muted: #6e6e73;
+  --faint: #767679;
+  --line: #e5e5ea;
+  --line-strong: #d1d1d6;
+  --accent: #0071e3;
+  --accent-ink: #ffffff;
+  --accent-soft: #e8f1fc;
+  --positive: #248a3d;
+  --negative: #d70015;
+  --caution: #b25000;
+  --positive-soft: #e3f5e8;
+  --negative-soft: #fde7e9;
+  --caution-soft: #fff1e0;
+  /* Kept as names because components use them: now a flat blue and a hairline. */
+  --steel: #0071e3;
+  --steel-edge: #d1d1d6;
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.05), 0 10px 28px -14px rgb(0 0 0 / 0.22);
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-spring: cubic-bezier(0.32, 1.25, 0.5, 1);
   --dur-fast: 120ms;
-  --dur: 200ms;
-  color-scheme: dark;
+  --dur: 220ms;
+  color-scheme: light;
 }
 
 @theme inline {
@@ -51,10 +54,13 @@
   --color-positive-soft: var(--positive-soft);
   --color-negative-soft: var(--negative-soft);
   --color-caution-soft: var(--caution-soft);
-  --font-sans: "Twemoji Country Flags", var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Twemoji Country Flags", var(--font-sora), ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Twemoji Country Flags", var(--font-sora), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  /* The device's own UI font: San Francisco on Apple devices, Segoe UI on Windows, Roboto on
+     Android. Nothing to download, and it reads as part of the phone. */
+  --font-sans: "Twemoji Country Flags", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Twemoji Country Flags", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Twemoji Country Flags", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Figures, not code: Apple UIs set numbers in the system face with tabular digits. */
+  --font-mono: "Twemoji Country Flags", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --shadow-raised: var(--shadow-raised);
   --radius-sm: 6px;
   --radius-md: 10px;
@@ -70,7 +76,6 @@ html {
 
 body {
   font-family: var(--font-sans);
-  font-feature-settings: "ss01", "cv11";
 }
 
 ::selection {
@@ -81,6 +86,10 @@ body {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: 4px;
+}
+/* Focus moved here by code (a sheet's title), not by Tab: no ring needed. */
+[tabindex="-1"]:focus-visible {
+  outline: none;
 }
 
 /* iOS Safari zooms the page when a field under 16px gets focus. Touch screens only,
@@ -109,25 +118,89 @@ body {
   .prose-story {
     @apply font-sans text-[16.5px] leading-[1.65] text-ink-soft;
   }
-  /* Brushed steel: the one metallic surface, kept for primary actions. */
+  /* The primary button: flat blue, and it gives under your finger like a native control. */
   .btn-steel {
-    background: var(--steel);
+    background: var(--accent);
     color: var(--accent-ink);
-    box-shadow: 0 1px 0 rgb(255 255 255 / 0.55) inset, 0 -1px 0 rgb(10 22 38 / 0.35) inset, 0 6px 18px -8px rgb(90 128 178 / 0.8);
+    box-shadow: 0 6px 16px -8px rgb(0 113 227 / 0.55);
     @apply font-semibold transition-[filter,transform] duration-150;
   }
   .btn-steel:hover:not(:disabled) {
-    filter: brightness(1.07);
+    filter: brightness(1.08);
   }
   .btn-steel:active:not(:disabled) {
-    transform: translateY(1px);
+    transform: scale(0.96);
+    filter: brightness(0.95);
   }
-  /* The life card: a 1px steel rim around a navy panel. */
+  /* A plain card: white on the page, with a hairline edge. */
   .steel-rim {
-    border: 1px solid transparent;
-    background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--steel-edge) border-box;
+    border: 1px solid var(--line);
+    background: var(--surface-raised);
   }
   .hairline {
     @apply border-line;
   }
+
+  /* A sheet slides up over the dashboard, the same width as the game column. No fill-mode:
+     a lingering transform would make fixed children (the result panel) position against it. */
+  .sheet {
+    position: fixed;
+    inset: auto 0 0 0;
+    margin: 0 auto;
+    width: 100%;
+    max-width: 460px;
+    max-height: 90dvh;
+    padding: 0;
+    border: 0;
+    border-radius: 14px 14px 0 0;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 -10px 40px -12px rgb(0 0 0 / 0.25);
+    animation: sheet-in 300ms var(--ease-out);
+  }
+  .sheet::backdrop,
+  .popup::backdrop {
+    background: rgb(0 0 0 / 0.3);
+  }
+  @keyframes sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+
+  /* Life events: a card that pops into the middle of the screen and waits for your answer. */
+  .popup {
+    margin: auto;
+    width: min(92vw, 380px);
+    max-height: 86dvh;
+    padding: 0;
+    border: 0;
+    border-radius: 18px;
+    background: var(--surface-raised);
+    color: var(--ink);
+    box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.4);
+    animation: pop-in 280ms var(--ease-spring);
+  }
+  @keyframes pop-in {
+    from {
+      transform: scale(0.9);
+      opacity: 0;
+    }
+  }
+
+  /* The one orchestrated moment: a new day's heading arrives when you press Next day. */
+  .day-turn {
+    animation: day-turn 520ms var(--ease-out);
+  }
+  @keyframes day-turn {
+    from {
+      transform: translateY(14px);
+      opacity: 0;
+      letter-spacing: 0.04em;
+    }
+  }
+}
+
+.font-mono {
+  font-variant-numeric: tabular-nums;
 }

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { ArrowRight, Loader2, Lock } from "lucide-react";
+import { ChevronRight, Loader2, Lock } from "lucide-react";
 import type { ActionInput } from "@/game-engine/actions";
 import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "./confirm-dialog";
@@ -53,8 +53,8 @@ export function ActionButton({ action, label, description, preview, level = "act
           className={cn(
             "group flex w-full items-start gap-4 py-3.5 text-left transition-colors duration-(--dur-fast)",
             "disabled:cursor-not-allowed",
-            !blocked && "hover:bg-sunken/60",
-            "-mx-3 rounded-md px-3",
+            !blocked && "hover:bg-surface active:bg-sunken",
+            "-mx-3 px-3",
             className,
           )}
         >
@@ -79,8 +79,8 @@ export function ActionButton({ action, label, description, preview, level = "act
               ) : null
             )}
           </div>
-          <span aria-hidden className="mt-1 shrink-0 text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-accent">
-            {pending ? <Loader2 className="size-4 animate-spin" /> : !blocked && <ArrowRight className="size-4" />}
+          <span aria-hidden className="mt-0.5 shrink-0 transition-colors text-line-strong group-hover:text-muted">
+            {pending ? <Loader2 className="size-4 animate-spin" /> : !blocked && <ChevronRight className="size-[18px]" strokeWidth={2.25} />}
           </span>
         </button>
         {dialog}
@@ -89,9 +89,9 @@ export function ActionButton({ action, label, description, preview, level = "act
   }
 
   const styles = {
-    pill: "rounded-full border border-line-strong px-3 py-1.5 text-[13px] text-ink hover:border-accent hover:text-accent",
+    pill: "rounded-full bg-accent-soft px-3.5 py-1.5 text-[13.5px] font-semibold text-accent hover:brightness-95 active:scale-95",
     primary: "btn-steel rounded-lg px-4 py-2.5 text-sm ",
-    ghost: "rounded-md px-3 py-2 text-sm text-ink-soft hover:bg-sunken",
+    ghost: "rounded-md px-3 py-2 text-sm font-medium text-accent hover:bg-accent-soft",
   }[variant];
 
   return (

@@ -494,5 +494,42 @@
       // and column/key alignment. Set to "null" to emit raw, unformatted SQL.
       // "format_options": "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}",
     }
-  }
+  },
+
+  // Hosted production project. `supabase config push` applies these over the local values above,
+  // so production keeps Supabase's stricter defaults instead of the dev-friendly local ones.
+  "remotes": {
+    "production": {
+      "project_id": "urppdtcnwnkqgpimcmsi",
+      "auth": {
+        "site_url": "https://playlifeos.vercel.app",
+        // Glob so /auth/callback?next=... (saveProgress) also matches.
+        "additional_redirect_urls": ["https://playlifeos.vercel.app/**"],
+        // Guest play (startAsGuest) needs this; the app rate-limits it per IP.
+        "enable_anonymous_sign_ins": true,
+        "email": {
+          // Off until a custom SMTP provider is set up: Supabase's built-in mailer only delivers to
+          // project team members (2/hour), so confirmations would block every real signup. The app
+          // handles both modes (actions.ts signUp / saveProgress).
+          "enable_confirmations": false,
+          "max_frequency": "1m0s",
+          "otp_length": 8,
+        },
+        "sms": {
+          "enable_confirmations": true,
+        },
+        "mfa": {
+          "totp": {
+            "enroll_enabled": true,
+            "verify_enabled": true,
+          },
+        },
+      },
+      "storage": {
+        "vector": {
+          "enabled": false,
+        },
+      },
+    },
+  },
 }
