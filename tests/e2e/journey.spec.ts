@@ -14,7 +14,7 @@ async function resolveDecisions(page: Page) {
     const confirm = page.getByRole("button", { name: "Commit to this" });
     if (await confirm.isVisible({ timeout: 1500 }).catch(() => false)) await confirm.click();
     await expect(page.locator('[role="status"]:not([data-indicator-status])')).toBeVisible();
-    await page.getByRole("button", { name: "OK" }).click();
+    await page.getByRole("button", { name: "OK", exact: true }).click();
     // The result can show a moment before the refreshed page drops the answered card.
     if (id) await expect(page.locator(`article[aria-labelledby="${id}"]`)).toHaveCount(0);
   }
@@ -63,13 +63,13 @@ test("a new player can live their first term", async ({ page, isMobile }) => {
     await theo.getByRole("button", { name: /Say hello|Spend time/ }).click();
     await theo.getByRole("button").filter({ hasText: /Introduce|Chat/ }).first().click();
     await expect(page.locator('[role="status"]:not([data-indicator-status])')).toBeVisible();
-    await page.getByRole("button", { name: "OK" }).click();
+    await page.getByRole("button", { name: "OK", exact: true }).click();
   }
 
   // Advance a day with the dock's Next day button; the feed starts a new day
   await page.getByRole("button", { name: /Next day/ }).click();
   await expect(page.locator('[role="status"]:not([data-indicator-status])')).toContainText(/day/i);
-  await page.getByRole("button", { name: "OK" }).click();
+  await page.getByRole("button", { name: "OK", exact: true }).click();
   await resolveDecisions(page);
 
   // Skip ahead lives in its own sheet
@@ -77,7 +77,7 @@ test("a new player can live their first term", async ({ page, isMobile }) => {
   const skipSheet = page.getByRole("dialog", { name: "Skip ahead" });
   await skipSheet.getByRole("button", { name: "Live the next week" }).click();
   await expect(skipSheet.locator('[role="status"]:not([data-indicator-status])')).toContainText(/days? passed/);
-  await skipSheet.getByRole("button", { name: "OK" }).click();
+  await skipSheet.getByRole("button", { name: "OK", exact: true }).click();
   await page.goto(base);
 
   // Academic milestone: skip to the end of term (resolving anything that blocks)
@@ -92,7 +92,7 @@ test("a new player can live their first term", async ({ page, isMobile }) => {
     await skip.click();
     await page.getByRole("button", { name: "Commit to this" }).click();
     await expect(page.locator('[role="status"]:not([data-indicator-status])')).toBeVisible();
-    await page.getByRole("button", { name: "OK" }).click();
+    await page.getByRole("button", { name: "OK", exact: true }).click();
     await page.goto(`${base}?sheet=work`);
     await expect(page.getByRole("dialog", { name: "School & work" })).toBeVisible();
     if (await page.getByText(/Transcript \(\d+ courses\)/).isVisible().catch(() => false)) break;
